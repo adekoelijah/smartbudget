@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "../../hooks/useAuth";
 import { getCurrentUser } from "../../services/authService";
 
 
@@ -15,6 +16,7 @@ const AuthSuccess = () => {
 
 
   const navigate = useNavigate();
+  const { completeLogin } = useAuth();
 
 
   const [status, setStatus] =
@@ -114,8 +116,10 @@ const AuthSuccess = () => {
           Redirect dashboard
         */
 
-        setTimeout(()=>{
+        // Update auth state, otherwise the protected route sends us to /login.
+        completeLogin(token);
 
+        setTimeout(()=>{
           navigate("/app",{
             replace:true,
           });
@@ -158,7 +162,7 @@ const AuthSuccess = () => {
     completeAuthentication();
 
 
-  },[navigate]);
+  },[navigate, completeLogin]);
 
 
 
