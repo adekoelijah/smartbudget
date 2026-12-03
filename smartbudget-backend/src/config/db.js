@@ -25,7 +25,6 @@ const connectDB = async () => {
     );
 
     console.error(error.message);
-    console.log(process.env.MONGO_URI);
 
     process.exit(1);
   }
