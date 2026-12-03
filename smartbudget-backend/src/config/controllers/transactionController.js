@@ -100,6 +100,7 @@ export const createTransaction = async (
       category,
       type,
       date,
+      note,
     } = req.body;
 
     /* ===============================
@@ -114,6 +115,7 @@ export const createTransaction = async (
         category,
         type,
         date,
+        note,
       });
 
 
@@ -187,7 +189,7 @@ export const createTransaction = async (
   }
 };
 
-const EDITABLE_FIELDS = ["title", "amount", "category", "type", "date"];
+const EDITABLE_FIELDS = ["title", "amount", "category", "type", "date", "note"];
 
 /* ===============================
    UPDATE TRANSACTION

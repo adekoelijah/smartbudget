@@ -2,6 +2,8 @@
 
 
 import Transaction from "../../models/Transaction.js";
+import { csvRow } from "../../utils/csv.js";
+import { fromMinor, subtractMoney } from "../../utils/money.js";
 import ExcelJS from "exceljs";
 import PDFDocument from "pdfkit";
 
@@ -16,43 +18,81 @@ const getExportLimit = (role) => {
   return 5000; // normal user limit
 };
 
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const parseDate = (value, name) => {
+  const date = new Date(String(value));
+  if (Number.isNaN(date.getTime())) {
+    const error = new Error(`${name} must be a valid date`);
+    error.statusCode = 400;
+    throw error;
+  }
+  return date;
+};
+
 const buildQuery = (req) => {
   const query = { user: req.user._id };
+  const { type, category, startDate, endDate } = req.query;
 
   // optional filters
-  if (req.query.type) query.type = req.query.type;
-  if (req.query.category) query.category = req.query.category;
+  if (type) query.type = String(type);
+  if (category) query.category = String(category);
 
-  if (req.query.startDate || req.query.endDate) {
+  if (startDate || endDate) {
     query.date = {};
 
-    if (req.query.startDate) {
-      query.date.$gte = new Date(req.query.startDate);
-    }
+    if (startDate) query.date.$gte = parseDate(startDate, "startDate");
 
-    if (req.query.endDate) {
-      query.date.$lte = new Date(req.query.endDate);
+    if (endDate) {
+      const end = parseDate(endDate, "endDate");
+      // A date without a time includes the whole day.
+      if (DATE_ONLY.test(String(endDate))) query.date.$lt = new Date(end.getTime() + DAY_MS);
+      else query.date.$lte = end;
     }
   }
 
   return query;
 };
 
-const calculateSummary = (rows) => {
-  let income = 0;
-  let expenses = 0;
+// Totals cover every matching transaction, not only the exported rows.
+const calculateSummary = async (query) => {
+  const groups = await Transaction.aggregate([
+    { $match: query },
+    {
+      $group: {
+        _id: "$type",
+        minor: { $sum: { $round: [{ $multiply: ["$amount", 100] }, 0] } },
+        count: { $sum: 1 },
+      },
+    },
+  ]);
 
-  rows.forEach((item) => {
-    if (item.type === "income") income += item.amount;
-    else expenses += item.amount;
-  });
+  const totalFor = (type) => fromMinor(groups.find((g) => g._id === type)?.minor || 0);
+  const income = totalFor("income");
+  const expenses = totalFor("expense");
 
   return {
     income,
     expenses,
-    balance: income - expenses,
-    total: rows.length,
+    balance: subtractMoney(income, expenses),
+    total: groups.reduce((count, g) => count + g.count, 0),
   };
+};
+
+const formatNaira = (amount) =>
+  // The built-in PDF fonts have no naira sign.
+  `NGN ${Number(amount).toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+const formatDay = (value) => new Date(value).toISOString().split("T")[0];
+
+const sendExportError = (res, error, label) => {
+  console.error(`${label} Export Error:`, error);
+  if (res.headersSent) return res.destroy(error);
+  return res.status(error.statusCode || 500).json({
+    success: false,
+    message: error.statusCode ? error.message : `${label} export failed`,
+  });
 };
 
 /* =========================================
@@ -67,39 +107,41 @@ export const exportCSVStream = async (req, res) => {
 
     const query = buildQuery(req);
 
-    res.setHeader("Content-Type", "text/csv");
+    // Count before writing: headers cannot change once the stream starts.
+    const matching = await Transaction.countDocuments(query);
+
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+
     res.setHeader(
       "Content-Disposition",
       `attachment; filename=transactions-${Date.now()}.csv`
     );
 
+    if (matching > limit) res.setHeader("X-Export-Truncated", "true");
+
     res.write("Title,Type,Category,Amount,Date,Note\n");
 
     const cursor = Transaction.find(query)
-      .sort({ createdAt: -1 })
+      .sort({ date: -1 })
       .limit(limit)
       .cursor();
 
     for await (const tx of cursor) {
-      const row = [
-        `"${tx.title || ""}"`,
+      const row = csvRow([
+        tx.title,
         tx.type,
-        `"${tx.category || ""}"`,
+        tx.category,
         tx.amount,
-        new Date(tx.date).toISOString().split("T")[0],
-        `"${tx.note || ""}"`,
-      ].join(",");
+        formatDay(tx.date),
+        tx.note,
+      ]);
 
       res.write(row + "\n");
     }
 
     res.end();
   } catch (error) {
-    console.error("CSV Export Error:", error);
-    res.status(500).json({
-      success: false,
-      message: "CSV export failed",
-    });
+    sendExportError(res, error, "CSV");
   }
 };
 
@@ -127,12 +169,16 @@ export const exportXLSX = async (req, res) => {
     ====================== */
     const summarySheet = workbook.addWorksheet("Summary");
 
-    const summary = calculateSummary(rows);
+    const summary = await calculateSummary(query);
 
     summarySheet.columns = [
       { header: "Metric", key: "metric", width: 25 },
       { header: "Value", key: "value", width: 20 },
     ];
+
+    if (summary.total > rows.length) {
+      res.setHeader("X-Export-Truncated", "true");
+    }
 
     summarySheet.addRows([
       { metric: "Total Transactions", value: summary.total },
@@ -160,7 +206,7 @@ export const exportXLSX = async (req, res) => {
           title: item.title,
           category: item.category,
           amount: item.amount,
-          date: new Date(item.date).toLocaleDateString(),
+          date: formatDay(item.date),
         });
       });
 
@@ -183,7 +229,7 @@ export const exportXLSX = async (req, res) => {
           title: item.title,
           category: item.category,
           amount: item.amount,
-          date: new Date(item.date).toLocaleDateString(),
+          date: formatDay(item.date),
         });
       });
 
@@ -200,12 +246,7 @@ export const exportXLSX = async (req, res) => {
     await workbook.xlsx.write(res);
     res.end();
   } catch (error) {
-    console.error("XLSX Export Error:", error);
-
-    res.status(500).json({
-      success: false,
-      message: "Excel export failed",
-    });
+    sendExportError(res, error, "XLSX");
   }
 };
 
@@ -226,7 +267,7 @@ export const exportPDF = async (req, res) => {
       .limit(limit)
       .lean();
 
-    const summary = calculateSummary(rows);
+    const summary = await calculateSummary(query);
 
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader(
@@ -258,9 +299,13 @@ export const exportPDF = async (req, res) => {
     doc.moveDown(0.5);
 
     doc.fontSize(11).text(`Total Transactions: ${summary.total}`);
-    doc.text(`Total Income: ₦${summary.income.toLocaleString()}`);
-    doc.text(`Total Expenses: ₦${summary.expenses.toLocaleString()}`);
-    doc.text(`Net Balance: ₦${summary.balance.toLocaleString()}`);
+    doc.text(`Total Income: ${formatNaira(summary.income)}`);
+    doc.text(`Total Expenses: ${formatNaira(summary.expenses)}`);
+    doc.text(`Net Balance: ${formatNaira(summary.balance)}`);
+
+    if (summary.total > rows.length) {
+      doc.text(`Listing the latest ${rows.length} transactions; totals include all ${summary.total}.`);
+    }
 
     doc.moveDown();
 
@@ -295,19 +340,12 @@ export const exportPDF = async (req, res) => {
       doc
         .fontSize(10)
         .text(
-          `${tx.title} | ${tx.type} | ₦${tx.amount.toLocaleString()} | ${new Date(
-            tx.date
-          ).toLocaleDateString()}`
+          `${tx.title} | ${tx.type} | ${formatNaira(tx.amount)} | ${formatDay(tx.date)}`
         );
     });
 
     doc.end();
   } catch (error) {
-    console.error("PDF Export Error:", error);
-
-    res.status(500).json({
-      success: false,
-      message: "PDF export failed",
-    });
+    sendExportError(res, error, "PDF");
   }
 };

@@ -20,6 +20,8 @@ const budgetSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+budgetSchema.index({ user: 1, createdAt: -1 });
+
 const Budget = mongoose.models.Budget || mongoose.model("Budget", budgetSchema);
 
 export default Budget;
