@@ -1,5 +1,6 @@
 
 import Transaction from "../../models/Transaction.js";
+import sendControllerError from "../../utils/sendControllerError.js";
 import Budget from "../../models/Budget.js";
 import { getIO } from "../../socket/socket.js";
 import { buildAnalytics } from "../../services/analyticsService.js";
@@ -119,14 +120,7 @@ export const getTransactions = async (
 
     return res.json(transactions);
   } catch (err) {
-    console.error(
-      "GET_TRANSACTIONS_ERROR:",
-      err
-    );
-
-    return res.status(500).json({
-      message: err.message,
-    });
+    return sendControllerError(res, err, "Failed to load transactions", "GET_TRANSACTIONS_ERROR:");
   }
 };
 
@@ -228,16 +222,11 @@ export const createTransaction = async (
       transaction
     );
   } catch (err) {
-    console.error(
-      "CREATE_TRANSACTION_ERROR:",
-      err
-    );
-
-    return res.status(500).json({
-      message: err.message,
-    });
+    return sendControllerError(res, err, "Failed to create transaction", "CREATE_TRANSACTION_ERROR:");
   }
 };
+
+const EDITABLE_FIELDS = ["title", "amount", "category", "type", "date"];
 
 /* ===============================
    UPDATE TRANSACTION
@@ -260,10 +249,12 @@ export const updateTransaction = async (
       });
     }
 
-    Object.assign(
-      transaction,
-      req.body
-    );
+    // Allow-list: ownership and server-managed fields are not client editable.
+    for (const field of EDITABLE_FIELDS) {
+      if (Object.hasOwn(req.body, field)) {
+        transaction.set(field, req.body[field]);
+      }
+    }
 
     await transaction.save();
 
@@ -271,14 +262,7 @@ export const updateTransaction = async (
 
     return res.json(transaction);
   } catch (err) {
-    console.error(
-      "UPDATE_TRANSACTION_ERROR:",
-      err
-    );
-
-    return res.status(500).json({
-      message: err.message,
-    });
+    return sendControllerError(res, err, "Failed to update transaction", "UPDATE_TRANSACTION_ERROR:");
   }
 };
 
@@ -307,13 +291,6 @@ export const deleteTransaction = async (
 
     return res.status(204).send();
   } catch (err) {
-    console.error(
-      "DELETE_TRANSACTION_ERROR:",
-      err
-    );
-
-    return res.status(500).json({
-      message: err.message,
-    });
+    return sendControllerError(res, err, "Failed to delete transaction", "DELETE_TRANSACTION_ERROR:");
   }
 };
