@@ -24,6 +24,18 @@ forgotPassword: {
   maxRequests: 5,
 },
 
+resetPassword: {
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 10,
+},
+changePassword: {
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 10,
+},
+profileUpdate: {
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 30,
+},
 refreshToken: {
   windowMs: 1 * 60 * 1000,
   maxRequests: 30,

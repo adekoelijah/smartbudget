@@ -139,11 +139,24 @@ const sanitizeUser = (user) => ({
 /* =========================================
    GOOGLE AUTH REDIRECT
 ========================================= */
+const OAUTH_STATE_COOKIE = "oauth_state";
+
+const oauthStateOptions = () => ({
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "lax",
+  path: "/api/auth/google",
+});
+
 export const googleAuth = (req, res) => {
+  // Ties the callback to the browser that started the sign-in.
+  const state = crypto.randomBytes(16).toString("hex");
+  res.cookie(OAUTH_STATE_COOKIE, state, { ...oauthStateOptions(), maxAge: 10 * 60 * 1000 });
 
   const params = new URLSearchParams({
     client_id: process.env.GOOGLE_CLIENT_ID,
     redirect_uri: process.env.GOOGLE_REDIRECT_URI,
+    state,
     response_type: "code",
     scope: "openid profile email",
     access_type: "offline",
@@ -155,9 +168,7 @@ export const googleAuth = (req, res) => {
     `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
 
 
-  console.log("GOOGLE AUTH URL:");
-  console.log(url);
-
+  
 
   return res.redirect(url);
 };
@@ -170,12 +181,16 @@ export const googleAuth = (req, res) => {
 ========================================= */
 export const googleCallback = async (req, res) => {
 
-  console.log("🔥 GOOGLE CALLBACK HIT");
-  console.log("QUERY:", req.query);
-
+  
   try {
 
-    const { code } = req.query;
+    const { code, state } = req.query;
+    const expectedState = req.cookies?.[OAUTH_STATE_COOKIE];
+    res.clearCookie(OAUTH_STATE_COOKIE, oauthStateOptions());
+
+    if (!state || state !== expectedState) {
+      return sendError(res, 400, "Google sign-in expired. Please try again.");
+    }
 
 
     if (!code) {
@@ -187,21 +202,15 @@ export const googleCallback = async (req, res) => {
     }
 
 
-    console.log(
-      "REDIRECT URI USED:",
-      process.env.GOOGLE_REDIRECT_URI
-    );
-
+    
 
     const { tokens } = await client.getToken({
   code,
-  redirect_uri:
-    "https://nexatech-smartbudget-backend.vercel.app/api/auth/google/callback",
+  redirect_uri: process.env.GOOGLE_REDIRECT_URI,
 });
 
 
-    console.log("GOOGLE TOKENS RECEIVED");
-
+    
 
     if (!tokens.id_token) {
       throw new Error(
@@ -219,7 +228,7 @@ export const googleCallback = async (req, res) => {
     const payload = ticket.getPayload();
 
 
-    if (!payload?.email) {
+    if (!payload?.email || payload.email_verified !== true) {
       return sendError(
         res,
         401,
@@ -229,7 +238,7 @@ export const googleCallback = async (req, res) => {
 
 
     let user = await User.findOne({
-      email: payload.email,
+      email: payload.email.toLowerCase(),
     });
 
 
@@ -249,8 +258,14 @@ export const googleCallback = async (req, res) => {
 
 } else {
 
-  user.authProvider = "google";
-  user.avatar = payload.picture;
+  // An unverified password account could have been registered by someone
+  // else with this address, so its password is discarded. A verified one
+  // keeps its password and simply gains Google sign-in.
+  if (user.authProvider === "local" && !user.isEmailVerified) {
+    user.authProvider = "google";
+    user.password = undefined;
+  }
+  user.avatar = user.avatar || payload.picture;
   user.isEmailVerified = true;
   user.lastLogin = new Date();
 
@@ -283,7 +298,8 @@ const token = generateToken(
 
 
     return res.redirect(
-      `${process.env.FRONTEND_URL}/auth/success?token=${token}`
+      // A fragment is never sent to servers or in Referer headers.
+      `${process.env.FRONTEND_URL}/auth/success#token=${token}`
     );
 
 
@@ -400,6 +416,10 @@ return sendSuccess(
 /* =========================================
    LOGIN
 ========================================= */
+// One reply for every failed sign-in, so accounts cannot be probed.
+const INVALID_LOGIN =
+  "Invalid credentials. If you signed up with Google, use Continue with Google.";
+
 export const login = async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -415,55 +435,24 @@ export const login = async (req, res) => {
     }).select("+password");
 
     if (!user) {
-      return sendError(res, 401, "Invalid credentials");
+      return sendError(res, 401, INVALID_LOGIN);
     }
 
-    //new line is added here
     if (user.isLocked()) {
-    return sendError(
-        res,
-        423,
-        "Account temporarily locked. Please try again later."
-    );
-}
-
-//ended here
-
-    // if (user.authProvider === "google") {
-    //   return sendError(res, 400, "Use Google login instead");
-    // }
-    if (user.authProvider === "google") {
-  return sendError(
-    res,
-    400,
-    "This account uses Google Sign-In. Please continue with Google."
-  );
-}
-    
-
-
-    if (!user.password) {
-      return sendError(res, 500, "Account password not set");
+      return sendError(res, 423, "Account temporarily locked. Please try again later.");
     }
 
-    const isMatch = await user.comparePassword(password);
-    if (!user.isEmailVerified) {return sendError(res, 403, "Please verify your email before signing in.");
-
-}
-
-    // if (!isMatch) {
-    //   return sendError(res, 401, "Invalid credentials");
-    // }
+    // Nothing about the account is revealed until the password is proven.
+    const isMatch = Boolean(user.password) && (await user.comparePassword(password));
     if (!isMatch) {
+      if (user.password) await user.incLoginAttempts();
+      return sendError(res, 401, INVALID_LOGIN);
+    }
 
-    await user.incLoginAttempts();
+    if (!user.isEmailVerified) {
+      return sendError(res, 403, "Please verify your email before signing in.");
+    }
 
-    return sendError(
-        res,
-        401,
-        "Invalid credentials"
-    );
-}
 await user.resetLoginAttempts();
 
     // await user.updateOne({ lastLogin: new Date() });
@@ -892,10 +881,10 @@ export const forgotPassword = async (req, res) => {
 
 
     if (user.authProvider === "google") {
-      return sendError(
+      return sendSuccess(
         res,
-        400,
-        "Google accounts cannot reset passwords here."
+        200,
+        "If an account exists, a password reset email has been sent."
       );
     }
 
