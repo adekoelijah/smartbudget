@@ -1,5 +1,6 @@
 
 import Preference from "../../models/Preference.js";
+import sendControllerError from "../../utils/sendControllerError.js";
 
 /*
 ==================================================
@@ -127,13 +128,17 @@ export const updatePreference = async (req, res) => {
 
     const updates = req.body;
 
-    Object.entries(updates).forEach(([key, value]) => {
-      if (key.includes(".")) {
-        const [section, field] = key.split(".");
+    // Only known "section.field" keys are applied. Anything else is ignored, which
+    // also keeps keys such as "__proto__.x" away from the model prototype.
+    Object.entries(updates || {}).forEach(([key, value]) => {
+      const [section, field, ...rest] = key.split(".");
 
-        if (preferences[section]) {
-          preferences[section][field] = value;
-        }
+      if (
+        rest.length === 0 &&
+        Object.hasOwn(DEFAULT_PREFERENCES, section) &&
+        Object.hasOwn(DEFAULT_PREFERENCES[section], field || "")
+      ) {
+        preferences[section][field] = value;
       }
     });
 
@@ -144,12 +149,7 @@ export const updatePreference = async (req, res) => {
       settings: preferences,
     });
   } catch (error) {
-    console.error("UPDATE_SINGLE_PREFERENCE_ERROR:", error);
-
-    return res.status(500).json({
-      success: false,
-      message: "Unable to update preference.",
-    });
+    return sendControllerError(res, error, "Unable to update preference.", "UPDATE_SINGLE_PREFERENCE_ERROR:");
   }
 };
 
