@@ -1,7 +1,7 @@
 
 import Transaction from "../../models/Transaction.js";
 import sendControllerError from "../../utils/sendControllerError.js";
-import Budget from "../../models/Budget.js";
+import { recalculateBudgets } from "../../services/budgetSpendingService.js";
 import { getIO } from "../../socket/socket.js";
 import { buildAnalytics } from "../../services/analyticsService.js";
 import {
@@ -12,45 +12,6 @@ import {
    BUDGET SYNC
 ================================= */
 
-const updateBudgetTotals = async (userId) => {
-  const budgets = await Budget.find({
-    user: userId,
-  });
-
-  const totals = await Transaction.aggregate([
-    {
-      $match: {
-        user: userId,
-        type: "expense",
-      },
-    },
-    {
-      $group: {
-        _id: "$category",
-        total: {
-          $sum: "$amount",
-        },
-      },
-    },
-  ]);
-
-  const spentMap = totals.reduce(
-    (acc, item) => {
-      acc[item._id] = item.total;
-      return acc;
-    },
-    {}
-  );
-
-  await Promise.all(
-    budgets.map((budget) => {
-      budget.spent =
-        spentMap[budget.category] || 0;
-
-      return budget.save();
-    })
-  );
-};
 
 /* ===============================
    SOCKET EMITTER
@@ -90,7 +51,7 @@ const emitDashboardUpdates = async (
 // must not turn the request into an error: clients would retry and duplicate it.
 const runAfterWrite = async (userId, transaction, actionType) => {
   try {
-    await updateBudgetTotals(userId);
+    await recalculateBudgets(userId);
   } catch (error) {
     console.error("BUDGET_RECALCULATION_ERROR:", error);
   }

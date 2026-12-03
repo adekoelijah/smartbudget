@@ -3,7 +3,8 @@
 import express from "express";
 import Transaction from "../models/Transaction.js";
 
-import Budget from "../models/Budget.js";
+import { getBudgetsWithSpending } from "../services/budgetSpendingService.js";
+import { subtractMoney, sumMoney } from "../utils/money.js";
 //New add
 
 import { getDashboardMetrics } from "../config/controllers/dashboardController.js";
@@ -99,25 +100,28 @@ router.get("/", protect, async (req, res) => {
 
     const transactions = await Transaction.find({
       user: userId,
-      createdAt: { $gte: dateFilter },
-    }).sort({ createdAt: -1 });
+      date: { $gte: dateFilter },
+    }).sort({ date: -1, createdAt: -1 });
 
-    const budgets = await Budget.find({ user: userId });
+    const budgets = await getBudgetsWithSpending(userId);
     
 
     /* =========================
        💰 FINANCIAL METRICS
     ========================== */
 
-    const income = transactions
-      .filter((t) => t.type === "income")
-      .reduce((sum, t) => sum + t.amount, 0);
+    const income = sumMoney(
+      transactions.filter((t) => t.type === "income"),
+      (t) => t.amount
+    );
 
-    const expense = transactions
-      .filter((t) => t.type === "expense")
-      .reduce((sum, t) => sum + t.amount, 0);
+    const expense = sumMoney(
+      transactions.filter((t) => t.type === "expense"),
+      (t) => t.amount
+    );
 
-    const balance = income - expense;
+    const balance = subtractMoney(income, expense);
+
 
     /* =========================
        📊 BUDGET ANALYTICS

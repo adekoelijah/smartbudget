@@ -1,9 +1,13 @@
 import Budget from "../../models/Budget.js";
-import Transaction from "../../models/Transaction.js";
+import { getBudgetsWithSpending } from "../../services/budgetSpendingService.js";
+
+const withSpending = async (userId, budget) => {
+  const budgets = await getBudgetsWithSpending(userId);
+  return budgets.find((item) => item.id === budget.id) || budget;
+};
 
 export const getBudgets = async (req, res) => {
-  const budgets = await Budget.find({ user: req.user._id }).sort({ createdAt: -1 });
-  res.json(budgets);
+  res.json(await getBudgetsWithSpending(req.user._id));
 };
 
 export const createBudget = async (req, res) => {
@@ -25,7 +29,7 @@ export const createBudget = async (req, res) => {
     category: category || "expense",
   });
 
-  res.status(201).json(budget);
+  res.status(201).json(await withSpending(req.user._id, budget));
 };
 
 export const updateBudget = async (req, res) => {
@@ -49,7 +53,7 @@ export const updateBudget = async (req, res) => {
   budget.category = category ?? budget.category;
 
   await budget.save();
-  res.json(budget);
+  res.json(await withSpending(req.user._id, budget));
 };
 
 export const deleteBudget = async (req, res) => {
@@ -57,8 +61,7 @@ export const deleteBudget = async (req, res) => {
   if (!budget) {
     return res.status(404).json({ message: "Budget not found" });
   }
-
-  await Transaction.deleteMany({ user: req.user._id, category: budget.category });
+  // Transactions are financial history and are kept.
   await budget.deleteOne();
 
   res.json({ message: "Budget deleted" });
