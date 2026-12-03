@@ -13,7 +13,6 @@ const BalanceCard = ({ balance = {} }) => {
     trends = {},
   } = balance;
 
-  const netFlow = totalIncome - totalExpense;
 
   const daily = trends.daily ?? 0;
   const weekly = trends.weekly ?? 0;

@@ -372,13 +372,6 @@ const DashboardStats = ({
   const isPositiveBalance =
     toNumber(balance) >= 0;
 
-  const savingsDescription =
-    savingsAmount > 0
-      ? `${formatCurrency(
-          savingsAmount,
-          currency
-        )} retained after expenses`
-      : "No positive savings recorded";
 
   const cashFlowDescription =
     netCashFlow > 0

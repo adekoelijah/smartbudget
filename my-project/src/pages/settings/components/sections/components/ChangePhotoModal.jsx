@@ -57,7 +57,7 @@ const ChangePhotoModal = ({
   ============================================================ */
 
   const [selectedFile, setSelectedFile] = useState(null);
-  const [preview, setPreview] = useState(currentImage || "");
+  const [, setPreview] = useState(currentImage || "");
   const [error, setError] = useState("");
 
   /* ============================================================

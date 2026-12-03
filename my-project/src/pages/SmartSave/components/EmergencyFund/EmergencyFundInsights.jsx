@@ -301,7 +301,6 @@ const INSIGHT_TONE_CLASSES = Object.freeze({
 ========================================================= */
 
 const Insight = ({
-  icon: Icon,
   title,
   description,
   tone = "neutral",

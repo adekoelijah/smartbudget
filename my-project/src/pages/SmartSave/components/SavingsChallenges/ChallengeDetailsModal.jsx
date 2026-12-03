@@ -1244,7 +1244,6 @@ const ChallengeDetailsModal = ({
 const ActionConfirmation =
   memo(
     ({
-      action,
       actionLabel,
       isSubmitting,
       onCancel,
