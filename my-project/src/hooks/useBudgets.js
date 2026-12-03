@@ -77,6 +77,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { getBudgets } from "../services/budgetService";
+import { subtractMoney, sumMoney } from "../utils/money";
 
 const DEFAULT_FILTERS = {};
 
@@ -121,16 +122,8 @@ export const useBudgets = (filters = DEFAULT_FILTERS) => {
   }, [fetchBudgets]);
 
 
-  const totalBudget = budgets.reduce(
-    (sum, b) => sum + Number(b.amount || 0),
-    0
-  );
-
-  const totalSpent = budgets.reduce(
-    (sum, b) => sum + Number(b.spent || 0),
-    0
-  );
-
+  const totalBudget = sumMoney(budgets, (b) => b.limit);
+  const totalSpent = sumMoney(budgets, (b) => b.spent);
 
   return {
     budgets,
@@ -139,6 +132,6 @@ export const useBudgets = (filters = DEFAULT_FILTERS) => {
     refetch,
     totalBudget,
     totalSpent,
-    remaining: totalBudget - totalSpent,
+    remaining: subtractMoney(totalBudget, totalSpent),
   };
 };

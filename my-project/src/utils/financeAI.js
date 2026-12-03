@@ -1,3 +1,5 @@
+import { addMoney, subtractMoney } from "./money.js";
+
 export const computeFinancialInsights = (transactions = [], budgets = []) => {
   let income = 0;
   let expense = 0;
@@ -7,22 +9,22 @@ export const computeFinancialInsights = (transactions = [], budgets = []) => {
   transactions.forEach((t) => {
     const amount = Number(t.amount || 0);
 
-    if (t.type === "income") income += amount;
-    else expense += amount;
+    if (t.type === "income") income = addMoney(income, amount);
+    else expense = addMoney(expense, amount);
 
     const cat = t.category || "general";
-    categoryMap[cat] = (categoryMap[cat] || 0) + amount;
+    categoryMap[cat] = addMoney(categoryMap[cat], amount);
   });
 
-  const net = income - expense;
+  const net = subtractMoney(income, expense);
 
   // Budget analysis
   let totalBudgetLimit = 0;
   let totalBudgetSpent = 0;
 
   budgets.forEach((b) => {
-    totalBudgetLimit += Number(b.limit || 0);
-    totalBudgetSpent += Number(b.spent || 0);
+    totalBudgetLimit = addMoney(totalBudgetLimit, b.limit);
+    totalBudgetSpent = addMoney(totalBudgetSpent, b.spent);
   });
 
   const budgetUsage =

@@ -1,5 +1,6 @@
 
 
+import { dateKey, localDateString } from "../../../utils/dates";
 import {
   useEffect,
   useState,
@@ -71,10 +72,7 @@ const TransactionModal = ({
       type,
       amount: "",
       category: "",
-      date:
-        new Date()
-          .toISOString()
-          .slice(0, 10),
+      date: localDateString(),
       note: "",
     });
 
@@ -112,11 +110,8 @@ const TransactionModal = ({
           "",
 
         date:
-          initialData.date
-            ?.slice(0, 10) ||
-          new Date()
-            .toISOString()
-            .slice(0, 10),
+          (initialData.date && dateKey(initialData.date)) ||
+          localDateString(),
 
         note:
           initialData.note ||
@@ -134,10 +129,7 @@ const TransactionModal = ({
       type,
       amount: "",
       category: "",
-      date:
-        new Date()
-          .toISOString()
-          .slice(0, 10),
+      date: localDateString(),
       note: "",
     });
 

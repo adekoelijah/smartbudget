@@ -34,6 +34,9 @@ import {
 
 import { useBudgets } from "../../hooks/useBudgets";
 import { computeFinancialInsights } from "../../utils/financeAI";
+import { toCsv } from "../../utils/csv";
+import { localDateString } from "../../utils/dates";
+import { addMoney, subtractMoney, sumMoney } from "../../utils/money";
 
 /* =========================================================
    CONSTANTS
@@ -61,7 +64,7 @@ const INITIAL_FORM = {
   amount: "",
   type: "expense",
   category: "Other",
-  date: new Date().toISOString().split("T")[0],
+  date: localDateString(),
 };
 
 const INITIAL_FILTERS = {
@@ -77,6 +80,9 @@ const EMPTY_BUDGETS = Object.freeze([]);
 
 const formatCurrency = (value) =>
   `₦${Number(value || 0).toLocaleString()}`;
+
+const formatPdfCurrency = (value) =>
+  `NGN ${Number(value || 0).toLocaleString()}`;
 
 const getTransactionId = (transaction) =>
   transaction?._id ?? transaction?.id ?? null;
@@ -118,7 +124,7 @@ const getErrorMessage = (
 
 const createInitialForm = () => ({
   ...INITIAL_FORM,
-  date: new Date().toISOString().split("T")[0],
+  date: localDateString(),
 });
 
 /* =========================================================
@@ -620,11 +626,11 @@ const Transactions = () => {
           Number(transaction?.amount) || 0;
 
         if (transaction?.type === "income") {
-          result.income += amount;
+          result.income = addMoney(result.income, amount);
         } else if (
           transaction?.type === "expense"
         ) {
-          result.expense += amount;
+          result.expense = addMoney(result.expense, amount);
         }
 
         return result;
@@ -637,7 +643,7 @@ const Transactions = () => {
   }, [transactions]);
 
   const balance =
-    summary.income - summary.expense;
+    subtractMoney(summary.income, summary.expense);
 
   /* =======================================================
      ACTIVE FILTERS
@@ -832,21 +838,7 @@ const Transactions = () => {
       ]
     );
 
-    const csv = [headers, ...rows]
-      .map((row) =>
-        row
-          .map((value) => {
-            const normalizedValue =
-              String(value).replaceAll(
-                '"',
-                '""'
-              );
-
-            return `"${normalizedValue}"`;
-          })
-          .join(",")
-      )
-      .join("\n");
+    const csv = toCsv([headers, ...rows]);
 
     const blob = new Blob([csv], {
       type: "text/csv;charset=utf-8;",
@@ -861,7 +853,7 @@ const Transactions = () => {
     link.href = url;
 
     link.download = `smartbudget-transactions-${
-      new Date().toISOString().split("T")[0]
+      localDateString()
     }.csv`;
 
     document.body.appendChild(link);
@@ -892,32 +884,14 @@ const Transactions = () => {
       const generatedDate =
         new Date().toLocaleString();
 
-      const totalIncome =
-        filteredTransactions.reduce(
-          (total, transaction) =>
-            transaction?.type === "income"
-              ? total +
-                (Number(
-                  transaction?.amount
-                ) || 0)
-              : total,
-          0
+      const total = (type) =>
+        sumMoney(
+          filteredTransactions.filter((t) => t?.type === type),
+          (t) => t.amount
         );
-
-      const totalExpenses =
-        filteredTransactions.reduce(
-          (total, transaction) =>
-            transaction?.type === "expense"
-              ? total +
-                (Number(
-                  transaction?.amount
-                ) || 0)
-              : total,
-          0
-        );
-
-      const netBalance =
-        totalIncome - totalExpenses;
+      const totalIncome = total("income");
+      const totalExpenses = total("expense");
+      const netBalance = subtractMoney(totalIncome, totalExpenses);
 
       /* HEADER */
 
@@ -954,25 +928,19 @@ const Transactions = () => {
       pdf.setTextColor(15, 23, 42);
 
       pdf.text(
-        `Income: ${formatCurrency(
-          totalIncome
-        )}`,
+        `Income: ${formatPdfCurrency(totalIncome)}`,
         14,
         39
       );
 
       pdf.text(
-        `Expenses: ${formatCurrency(
-          totalExpenses
-        )}`,
+        `Expenses: ${formatPdfCurrency(totalExpenses)}`,
         75,
         39
       );
 
       pdf.text(
-        `Balance: ${formatCurrency(
-          netBalance
-        )}`,
+        `Balance: ${formatPdfCurrency(netBalance)}`,
         145,
         39
       );
@@ -1012,9 +980,7 @@ const Transactions = () => {
                     .toUpperCase() +
                   transaction.type.slice(1)
                 : "-",
-              formatCurrency(
-                transaction?.amount
-              ),
+              formatPdfCurrency(transaction?.amount),
               formattedDate,
             ];
           }
@@ -1119,9 +1085,7 @@ const Transactions = () => {
         },
       });
 
-      const date = new Date()
-        .toISOString()
-        .split("T")[0];
+      const date = localDateString();
 
       pdf.save(
         `smartbudget-transactions-${date}.pdf`
