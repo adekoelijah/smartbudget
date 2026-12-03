@@ -37,9 +37,20 @@ const DEFAULT_MAX_RETRIES = 3;
    ERROR FACTORY
 ========================================================= */
 
-const createError = (message, code = "SAVING_EXECUTION_ERROR") => {
+const getStatusCode = (code) => {
+  if (code.endsWith("_NOT_FOUND")) return 404;
+  if (/^INVALID_.*STATE$|_NOT_(ACTIVE|AUTOMATIC|CANCELLABLE|RETRYABLE)$|^MAX_RETRIES/.test(code)) return 409;
+  if (/^(INVALID|UNSUPPORTED)_|_REQUIRED$/.test(code)) return 400;
+  return 500;
+};
+
+const createError = (
+  message,
+  code = "SAVING_EXECUTION_ERROR"
+) => {
   const error = new Error(message);
   error.code = code;
+  error.statusCode = getStatusCode(code);
   return error;
 };
 
@@ -1348,8 +1359,8 @@ export const processDueSavingExecutions =
 ========================================================= */
 
 export const retrySavingExecution =
-  async (executionId) => {
-    if (!isValidObjectId(executionId)) {
+  async (executionId, userId) => {
+    if (!isValidObjectId(executionId) || !isValidObjectId(userId)) {
       throw createError(
         "Invalid execution ID",
         "INVALID_EXECUTION_ID"
@@ -1357,9 +1368,10 @@ export const retrySavingExecution =
     }
 
     const execution =
-      await SavingExecution.findById(
-        executionId
-      );
+      await SavingExecution.findOne({
+        _id: executionId,
+        user: userId,
+      });
 
     if (!execution) {
       throw createError(
