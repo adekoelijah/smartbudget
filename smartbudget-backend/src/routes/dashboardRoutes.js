@@ -88,7 +88,7 @@ router.get("/metrics", protect, getDashboardMetrics);
 
 router.get("/", protect, async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.user._id;
     const range = req.query.range || "30d";
 
     const dateFilter = getDateFilter(range);
@@ -98,11 +98,11 @@ router.get("/", protect, async (req, res) => {
     ========================== */
 
     const transactions = await Transaction.find({
-      userId,
+      user: userId,
       createdAt: { $gte: dateFilter },
     }).sort({ createdAt: -1 });
 
-    const budgets = await Budget.find({ userId });
+    const budgets = await Budget.find({ user: userId });
     
 
     /* =========================
@@ -189,9 +189,10 @@ router.get("/", protect, async (req, res) => {
           : "Your financial health is stable and improving.",
     });
   } catch (err) {
+    console.error("DASHBOARD_ERROR:", err);
     return res.status(500).json({
       success: false,
-      message: err.message,
+      message: "Failed to load dashboard",
     });
   }
 });
