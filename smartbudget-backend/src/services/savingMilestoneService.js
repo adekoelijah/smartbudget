@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 
 import SavingMilestone from "../models/SavingMilestone.js";
 import SavingGoal from "../models/SavingsGoal.js";
-import SavingContribution from "../models/SavingContribution.js";
+import "../models/SavingContribution.js";
 
 /* =========================================================
    CONSTANTS
@@ -57,6 +57,9 @@ class SavingMilestoneServiceError extends Error {
 /**
  * Validate MongoDB ObjectId.
  */
+const isFinitePositiveNumber = (value) =>
+  Number.isFinite(Number(value)) && Number(value) > 0;
+
 const assertObjectId = (
   value,
   fieldName = "ID"
@@ -78,8 +81,7 @@ const assertObjectId = (
 /**
  * Convert value to ObjectId.
  */
-const toObjectId = (value) =>
-  new mongoose.Types.ObjectId(value);
+
 
 /**
  * Convert a number safely.
@@ -133,17 +135,7 @@ const normalizePagination = ({
 /**
  * Validate session.
  */
-const assertSession = (session) => {
-  if (!session) {
-    throw new SavingMilestoneServiceError(
-      "A MongoDB transaction session is required for this operation",
-      {
-        code: "SESSION_REQUIRED",
-        statusCode: 500,
-      }
-    );
-  }
-};
+
 
 /**
  * Execute a callback using an existing session

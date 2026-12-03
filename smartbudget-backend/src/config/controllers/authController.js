@@ -27,8 +27,7 @@ const client = new OAuth2Client(
 /* =========================================
    RESPONSE HELPERS (CONSISTENT API)
 ========================================= */
-const SESSION_DURATION =
-  30 * 24 * 60 * 60 * 1000;
+
 
 const hashToken = (token)=>{
 

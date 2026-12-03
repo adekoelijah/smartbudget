@@ -7,7 +7,7 @@ import SavingGoal from "../models/SavingsGoal.js";
    CONSTANTS
 ========================================================= */
 
-const ACTIVE_STATUSES = ["active"];
+
 
 const TERMINAL_STATUSES = [
   "completed",

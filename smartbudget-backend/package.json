@@ -7,7 +7,8 @@
   "scripts": {
     "dev": "nodemon server.js",
     "start": "node server.js",
-    "test": "node --test --test-concurrency=1 --test-timeout=120000 \"test/**/*.test.js\""
+    "test": "node --test --test-concurrency=1 --test-timeout=120000 \"test/**/*.test.js\"",
+    "lint": "eslint ."
   },
   "keywords": [
     "node",
@@ -39,6 +40,9 @@
     "socket.io": "^4.8.3"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "globals": "^17.15.0",
     "mongodb-memory-server": "^11.4.0",
     "nodemon": "^3.1.4",
     "socket.io-client": "^4.8.3"

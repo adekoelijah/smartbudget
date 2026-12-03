@@ -5,7 +5,7 @@ import mongoose from "mongoose";
 import AutoSave from "../models/AutoSave.js";
 import SavingGoal from "../models/SavingsGoal.js";
 import SavingExecution from "../models/SavingExecution.js";
-import SavingContribution from "../models/SavingContribution.js";
+import "../models/SavingContribution.js";
 
 import {
   getAutoSaveById,
@@ -14,7 +14,7 @@ import {
 } from "./autoSaveService.js";
 
 import {
-  getSavingScheduleById,
+  
   recordScheduleSuccess,
   recordScheduleFailure,
   recordScheduleSkipped,
@@ -40,13 +40,7 @@ import {
    CONSTANTS
 ========================================================= */
 
-const EXECUTION_STATUSES = [
-  "pending",
-  "processing",
-  "successful",
-  "failed",
-  "cancelled",
-];
+
 
 const TERMINAL_EXECUTION_STATUSES = [
   "successful",
@@ -126,15 +120,7 @@ const normalizeId = (value) => {
   return new mongoose.Types.ObjectId(value);
 };
 
-const assertSession = (session) => {
-  if (!session) {
-    throw new SavingOrchestratorServiceError(
-      "A database transaction session is required",
-      500,
-      "TRANSACTION_REQUIRED"
-    );
-  }
-};
+
 
 const normalizeAmount = (amount) => {
   const value = Number(amount);
@@ -971,7 +957,6 @@ export const skipAutoSave =
     userId,
     autoSaveId,
     reason,
-    scheduledFor = new Date(),
   }) => {
     assertUserId(userId);
 

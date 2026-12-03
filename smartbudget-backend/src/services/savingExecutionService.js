@@ -835,7 +835,6 @@ export const cancelSavingExecution = async ({
  */
 export const processSavingExecution = async ({
   executionId,
-  baseAmount = null,
 }) => {
   const claimed =
     await claimSavingExecution(

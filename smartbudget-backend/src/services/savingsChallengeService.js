@@ -20,10 +20,7 @@ const CHALLENGE_STATUSES = [
   "cancelled",
 ];
 
-const ACTIVE_STATUSES = [
-  "active",
-  "paused",
-];
+
 
 const TERMINAL_STATUSES = [
   "completed",
@@ -32,9 +29,7 @@ const TERMINAL_STATUSES = [
   "cancelled",
 ];
 
-const NON_DELETED_FILTER = {
-  isDeleted: false,
-};
+
 
 const VALID_OBJECT_ID =
   mongoose.Types.ObjectId.isValid;

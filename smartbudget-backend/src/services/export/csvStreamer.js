@@ -1,5 +1,4 @@
 import Transaction from "../../models/Transaction.js";
-import { Transform } from "stream";
 import { stringify } from "csv-stringify";
 
 export const streamCSV = async (req, res) => {
@@ -13,12 +12,7 @@ export const streamCSV = async (req, res) => {
     columns: ["title", "amount", "type", "category", "createdAt"],
   });
 
-  const transformStream = new Transform({
-    objectMode: true,
-    transform(chunk, _, cb) {
-      cb(null, chunk);
-    },
-  });
+  
 
   const cursor = Transaction.find({ user: userId }).cursor();
 

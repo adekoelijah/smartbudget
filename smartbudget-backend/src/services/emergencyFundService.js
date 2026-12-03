@@ -31,7 +31,6 @@
 
 import {
   roundMoney,
-  roundPercentage,
   calculateRemainingAmount,
   calculateProgressPercentage,
   calculateRequiredContributionForTargetDate,
@@ -81,15 +80,7 @@ const toNumber = (
   return number;
 };
 
-const clamp = (
-  value,
-  minimum,
-  maximum
-) =>
-  Math.min(
-    maximum,
-    Math.max(minimum, value)
-  );
+
 
 /* ============================================================
    TARGET MONTHS

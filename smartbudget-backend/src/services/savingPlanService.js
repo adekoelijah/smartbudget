@@ -141,15 +141,7 @@ const normalizeId = (value) => {
     : new mongoose.Types.ObjectId(value);
 };
 
-const assertTransaction = (session) => {
-  if (!session) {
-    throw new SavingPlanServiceError(
-      "Database transaction session is required",
-      500,
-      "TRANSACTION_REQUIRED"
-    );
-  }
-};
+
 
 const normalizePagination = ({
   page = 1,
@@ -218,33 +210,7 @@ const normalizePositiveNumber = (
   return number;
 };
 
-const normalizeOptionalNumber = (
-  value,
-  fieldName,
-  minimum = 0
-) => {
-  if (
-    value === null ||
-    value === undefined
-  ) {
-    return null;
-  }
 
-  const number = Number(value);
-
-  if (
-    !Number.isFinite(number) ||
-    number < minimum
-  ) {
-    throw new SavingPlanServiceError(
-      `${fieldName} is invalid`,
-      400,
-      "INVALID_NUMBER"
-    );
-  }
-
-  return number;
-};
 
 /* =========================================================
    OWNERSHIP

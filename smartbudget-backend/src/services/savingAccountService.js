@@ -74,22 +74,7 @@ const assertPositiveAmount = (amount, fieldName = "Amount") => {
   return value;
 };
 
-const assertNonNegativeAmount = (
-  amount,
-  fieldName = "Amount"
-) => {
-  const value = Number(amount);
 
-  if (!Number.isFinite(value) || value < 0) {
-    throw new ServiceError(
-      `${fieldName} cannot be negative`,
-      400,
-      "INVALID_AMOUNT"
-    );
-  }
-
-  return value;
-};
 
 const normalizePage = (page) => {
   const value = Number(page);

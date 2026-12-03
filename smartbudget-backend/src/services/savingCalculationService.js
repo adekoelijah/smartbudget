@@ -199,25 +199,7 @@ const toPositiveNumber = (
 /**
  * Require an integer greater than zero.
  */
-const toPositiveInteger = (
-  value,
-  fieldName = "Value"
-) => {
-  const number = toPositiveNumber(
-    value,
-    fieldName
-  );
 
-  if (!Number.isInteger(number)) {
-    throw new SavingCalculationServiceError(
-      `${fieldName} must be a whole number`,
-      400,
-      "INVALID_INTEGER"
-    );
-  }
-
-  return number;
-};
 
 /* ============================================================
    MONEY PRECISION

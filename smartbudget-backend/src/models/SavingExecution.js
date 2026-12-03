@@ -60,8 +60,7 @@ const MAX_METADATA_KEYS = 50;
 const isFinitePositiveNumber = (value) =>
   Number.isFinite(value) && value > 0;
 
-const isFiniteNonNegativeNumber = (value) =>
-  Number.isFinite(value) && value >= 0;
+
 
 /* =========================================================
    SAVING EXECUTION SCHEMA
