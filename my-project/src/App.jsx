@@ -165,7 +165,7 @@ const ProfileSettings = lazy(
 const SecuritySettings = lazy(
   () =>
     import(
-      "./pages/settings/components/sections/SecuritySettings.jsx"
+      "./pages/settings/components/sections/SecuritySettingsContainer.jsx"
     )
 );
 

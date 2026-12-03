@@ -482,11 +482,20 @@ RESET PASSWORD
 =========================================
 */
 
+export const changePassword = async ({ currentPassword, newPassword }) => {
+  const response = await api.put("/auth/change-password", {
+    currentPassword,
+    newPassword,
+  });
+
+  return response.data;
+};
+
 export const resetPassword =
 async(token,password)=>{
 
 
-  const response = await api.patch(
+  const response = await api.post(
     `/auth/reset-password/${token}`,
     {
       password,
