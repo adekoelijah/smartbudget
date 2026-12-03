@@ -1,3 +1,4 @@
+import { addMoney, subtractMoney } from "../utils/money.js";
 import mongoose from "mongoose";
 
 import SavingExecution from "../models/SavingExecution.js";
@@ -960,12 +961,7 @@ export const processSavingExecution = async ({
 
         const remaining =
           Math.max(
-            Number(
-              goal.targetAmount || 0
-            ) -
-              Number(
-                goal.currentAmount || 0
-              ),
+            subtractMoney(goal.targetAmount, goal.currentAmount),
             0
           );
 
@@ -1179,9 +1175,7 @@ export const processSavingExecution = async ({
           ) + 1;
 
         schedule.totalContributed =
-          Number(
-            schedule.totalContributed || 0
-          ) + amount;
+          addMoney(schedule.totalContributed, amount);
 
         schedule.consecutiveFailures =
           0;

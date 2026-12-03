@@ -1,5 +1,6 @@
 // services/savingPlanService.js
 
+import { addMoney, roundMoney, subtractMoney } from "../utils/money.js";
 import mongoose from "mongoose";
 
 import SavingPlan from "../models/SavingPlan.js";
@@ -1376,9 +1377,7 @@ export const refreshSavingPlanProgress =
 
     const contributed =
       Math.max(
-        Number(
-          snapshot.contributedAmount || 0
-        ),
+        roundMoney(snapshot.contributedAmount),
         0
       );
 
@@ -1387,8 +1386,7 @@ export const refreshSavingPlanProgress =
 
     plan.progress.remainingAmount =
       Math.max(
-        target - contributed,
-        0
+        subtractMoney(target, contributed), 0
       );
 
     plan.progress.percentage =
@@ -1794,8 +1792,7 @@ export const getSavingPlanStatistics =
         contributions.completed +=
           item.count;
 
-        contributions.totalAmount +=
-          Number(item.amount || 0);
+        contributions.totalAmount = addMoney(contributions.totalAmount, item.amount);
       }
 
       if (

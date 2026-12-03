@@ -1,4 +1,5 @@
 
+import { subtractMoney } from "../utils/money.js";
 import mongoose from "mongoose";
 
 /**
@@ -468,7 +469,7 @@ savingAccountSchema.virtual("remainingTarget").get(function () {
     return null;
   }
 
-  return Math.max(this.targetAmount - this.balance, 0);
+  return Math.max(subtractMoney(this.targetAmount, this.balance), 0);
 });
 
 /**

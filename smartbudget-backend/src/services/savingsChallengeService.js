@@ -1,5 +1,6 @@
 // services/savingsChallengeService.js
 
+import { addMoney, subtractMoney } from "../utils/money.js";
 import mongoose from "mongoose";
 
 import SavingsChallenge from "../models/SavingsChallenge.js";
@@ -1887,9 +1888,7 @@ export const applyContributionToChallenge =
         "Contribution date"
       );
 
-    const newAmount =
-      current +
-      contribution;
+    const newAmount = addMoney(current, contribution);
 
     const cappedAmount =
       challenge.allowOverContribution
@@ -1901,9 +1900,7 @@ export const applyContributionToChallenge =
 
     const newRemaining =
       Math.max(
-        target -
-          cappedAmount,
-        0
+        subtractMoney(target, cappedAmount), 0
       );
 
     const newPercentage =
@@ -2171,9 +2168,7 @@ export const getChallengeSnapshot =
 
     const remaining =
       Math.max(
-        target -
-          contributed,
-        0
+        subtractMoney(target, contributed), 0
       );
 
     const percentage =
@@ -2645,9 +2640,7 @@ const buildChallengeSummary = (
 
       remainingAmount:
         Math.max(
-          totalTarget -
-            totalContributed,
-          0
+          subtractMoney(totalTarget, totalContributed), 0
         ),
 
       overallProgress,

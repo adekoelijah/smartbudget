@@ -1,3 +1,4 @@
+import { roundMoney, subtractMoney } from "../utils/money.js";
 import mongoose from "mongoose";
 
 import SavingGoal from "../models/SavingsGoal.js";
@@ -1156,9 +1157,7 @@ export const getSavingGoalProgress =
 
     const remainingAmount =
       Math.max(
-        targetAmount -
-          currentAmount,
-        0
+        subtractMoney(targetAmount, currentAmount), 0
       );
 
     const percentage =
@@ -1529,20 +1528,14 @@ export const getSavingGoalSummary =
     }
 
     const totalTargetAmount =
-      Number(
-        result.totalTargetAmount || 0
-      );
+      roundMoney(result.totalTargetAmount);
 
     const totalCurrentAmount =
-      Number(
-        result.totalCurrentAmount || 0
-      );
+      roundMoney(result.totalCurrentAmount);
 
     const totalRemainingAmount =
       Math.max(
-        totalTargetAmount -
-          totalCurrentAmount,
-        0
+        subtractMoney(totalTargetAmount, totalCurrentAmount), 0
       );
 
     const overallProgressPercentage =
