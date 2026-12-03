@@ -9,7 +9,6 @@ import {
 } from "react";
 
 import smartSaveService from "../services/smartSaveService";
-import { subtractMoney } from "../utils/money";
 
 /* =========================================================
    CONSTANTS
@@ -234,8 +233,7 @@ const toFiniteNumber = (
     return fallback;
   }
 
-  // MongoDB Decimal128 fields arrive as { $numberDecimal: "5000" }.
-  const number = Number(value?.$numberDecimal ?? value);
+  const number = Number(value);
 
   return Number.isFinite(number)
     ? number
@@ -345,7 +343,7 @@ const normalizeGoal = (goal) => {
 
   const remainingAmount =
     Math.max(
-      subtractMoney(targetAmount, currentAmount),
+      targetAmount - currentAmount,
       0
     );
 
@@ -364,8 +362,7 @@ const normalizeGoal = (goal) => {
 
   const backendProgress =
     toFiniteNumber(
-      goal?.progressPercentage ??
-        goal?.progress,
+      goal?.progress,
       NaN
     );
 
@@ -384,9 +381,11 @@ const normalizeGoal = (goal) => {
   const normalizedStatus =
     getGoalStatus(goal);
 
-  // The backend owns status transitions; never infer them here.
   const isCompleted =
-    normalizedStatus === "completed";
+    normalizedStatus ===
+      "completed" ||
+    currentAmount >=
+      targetAmount;
 
   return {
     ...goal,
@@ -408,7 +407,9 @@ const normalizeGoal = (goal) => {
     targetDate:
       getGoalTargetDate(goal),
 
-    status: normalizedStatus,
+    status: isCompleted
+      ? "completed"
+      : normalizedStatus,
 
     isCompleted,
   };
@@ -681,10 +682,8 @@ const useSavingsGoals = (
       createInitialPagination
     );
 
-  // True from the first render so the empty state never flashes before
-  // the initial request.
   const [loading, setLoading] =
-    useState(true);
+    useState(false);
 
   const [refreshing, setRefreshing] =
     useState(false);
@@ -705,6 +704,9 @@ const useSavingsGoals = (
   const abortControllerRef =
     useRef(null);
 
+  const mutationIdRef =
+    useRef(0);
+
   /* =======================================================
      MOUNT / UNMOUNT
   ======================================================= */
@@ -716,6 +718,8 @@ const useSavingsGoals = (
       mountedRef.current = false;
 
       requestIdRef.current += 1;
+
+      mutationIdRef.current += 1;
 
       abortControllerRef.current?.abort();
 
@@ -910,65 +914,262 @@ const useSavingsGoals = (
   const refreshGoals = refresh;
 
   /* =======================================================
-     MUTATIONS
-
-     A mutation rejects only if the write itself fails, and
-     the caller owns that error. `error` is reserved for
-     loading, so a rejected write never hides the list.
+     CREATE GOAL
   ======================================================= */
 
-  const runMutation = useCallback(
-    async (methodName, ...args) => {
-      let response;
+  const createGoal = useCallback(
+    async (payload) => {
+      const mutationId =
+        ++mutationIdRef.current;
+
+      let normalizedPayload;
 
       try {
-        response = await getServiceMethod(
-          methodName
-        )(...args);
+        normalizedPayload =
+          normalizeCreateGoalPayload(
+            payload
+          );
+      } catch (validationError) {
+        const normalized =
+          normalizeError(
+            validationError
+          );
+
+        if (mountedRef.current) {
+          setError(normalized);
+        }
+
+        throw normalized;
+      }
+
+      try {
+        const createSavingGoal =
+          getServiceMethod(
+            "createSavingGoal"
+          );
+
+        const response =
+          await createSavingGoal(
+            normalizedPayload
+          );
+
+        if (
+          mutationId !==
+          mutationIdRef.current
+        ) {
+          return response;
+        }
+
+        await fetchGoals(
+          {},
+          {
+            silent: true,
+          }
+        );
+
+        return response;
       } catch (requestError) {
-        throw normalizeError(requestError);
-      }
+        const normalized =
+          normalizeError(
+            requestError
+          );
 
-      try {
-        await fetchGoals({}, { silent: true });
-      } catch {
-        // The write succeeded. Rejecting here would invite a
-        // duplicate retry; fetchGoals has recorded the error.
-      }
+        if (mountedRef.current) {
+          setError(normalized);
+        }
 
-      return response;
+        throw normalized;
+      }
     },
     [fetchGoals]
   );
 
-  const createGoal = useCallback(
-    async (payload) =>
-      runMutation(
-        "createSavingGoal",
-        normalizeCreateGoalPayload(payload)
-      ),
-    [runMutation]
-  );
+  /* =======================================================
+     UPDATE GOAL
+  ======================================================= */
 
   const updateGoal = useCallback(
-    (goalId, payload) =>
-      runMutation("updateSavingGoal", goalId, payload),
-    [runMutation]
+    async (
+      goalId,
+      payload
+    ) => {
+      if (!goalId) {
+        const normalized =
+          createHookError({
+            message:
+              "A savings goal ID is required.",
+            code:
+              "SAVINGS_GOAL_ID_REQUIRED",
+          });
+
+        if (mountedRef.current) {
+          setError(normalized);
+        }
+
+        throw normalized;
+      }
+
+      const methodName =
+        "updateSavingGoal";
+
+      if (
+        typeof smartSaveService?.[
+          methodName
+        ] !== "function"
+      ) {
+        const normalized =
+          createHookError({
+            message:
+              "Updating savings goals is not currently supported by the SmartSave service.",
+            code:
+              "SAVINGS_GOAL_UPDATE_UNAVAILABLE",
+            details: {
+              method: methodName,
+            },
+          });
+
+        if (mountedRef.current) {
+          setError(normalized);
+        }
+
+        throw normalized;
+      }
+
+      const mutationId =
+        ++mutationIdRef.current;
+
+      try {
+        const method =
+          getServiceMethod(
+            methodName
+          );
+
+        const response =
+          await method(
+            goalId,
+            payload
+          );
+
+        if (
+          mutationId !==
+          mutationIdRef.current
+        ) {
+          return response;
+        }
+
+        await fetchGoals(
+          {},
+          {
+            silent: true,
+          }
+        );
+
+        return response;
+      } catch (requestError) {
+        const normalized =
+          normalizeError(
+            requestError
+          );
+
+        if (mountedRef.current) {
+          setError(normalized);
+        }
+
+        throw normalized;
+      }
+    },
+    [fetchGoals]
   );
+
+  /* =======================================================
+     DELETE GOAL
+  ======================================================= */
 
   const deleteGoal = useCallback(
-    (goalId) => runMutation("deleteSavingGoal", goalId),
-    [runMutation]
-  );
+    async (goalId) => {
+      if (!goalId) {
+        const normalized =
+          createHookError({
+            message:
+              "A savings goal ID is required.",
+            code:
+              "SAVINGS_GOAL_ID_REQUIRED",
+          });
 
-  const pauseGoal = useCallback(
-    (goalId) => runMutation("pauseSavingGoal", goalId),
-    [runMutation]
-  );
+        if (mountedRef.current) {
+          setError(normalized);
+        }
 
-  const resumeGoal = useCallback(
-    (goalId) => runMutation("resumeSavingGoal", goalId),
-    [runMutation]
+        throw normalized;
+      }
+
+      const methodName =
+        "deleteSavingGoal";
+
+      if (
+        typeof smartSaveService?.[
+          methodName
+        ] !== "function"
+      ) {
+        const normalized =
+          createHookError({
+            message:
+              "Deleting savings goals is not currently supported by the SmartSave service.",
+            code:
+              "SAVINGS_GOAL_DELETE_UNAVAILABLE",
+            details: {
+              method: methodName,
+            },
+          });
+
+        if (mountedRef.current) {
+          setError(normalized);
+        }
+
+        throw normalized;
+      }
+
+      const mutationId =
+        ++mutationIdRef.current;
+
+      try {
+        const method =
+          getServiceMethod(
+            methodName
+          );
+
+        const response =
+          await method(goalId);
+
+        if (
+          mutationId !==
+          mutationIdRef.current
+        ) {
+          return response;
+        }
+
+        await fetchGoals(
+          {},
+          {
+            silent: true,
+          }
+        );
+
+        return response;
+      } catch (requestError) {
+        const normalized =
+          normalizeError(
+            requestError
+          );
+
+        if (mountedRef.current) {
+          setError(normalized);
+        }
+
+        throw normalized;
+      }
+    },
+    [fetchGoals]
   );
 
   /* =======================================================
@@ -1488,6 +1689,8 @@ const useSavingsGoals = (
     () => {
       requestIdRef.current += 1;
 
+      mutationIdRef.current += 1;
+
       abortControllerRef.current?.abort();
 
       abortControllerRef.current =
@@ -1573,8 +1776,6 @@ const useSavingsGoals = (
       createGoal,
       updateGoal,
       deleteGoal,
-      pauseGoal,
-      resumeGoal,
 
       /* Fetching */
       fetchGoals,
@@ -1620,8 +1821,6 @@ const useSavingsGoals = (
       createGoal,
       updateGoal,
       deleteGoal,
-      pauseGoal,
-      resumeGoal,
       fetchGoals,
       refresh,
       refreshGoals,
