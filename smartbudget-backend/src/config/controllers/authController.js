@@ -9,6 +9,7 @@ import validatePassword from "../../utils/passwordValidator.js";
 import { sendEmail } from "../../services/emailService.js";
 // import { verificationEmailTemplate, } from "../../services/authEmailTemplates.js";
 import { verificationEmailTemplate, passwordResetTemplate,} from "../../services/authEmailTemplates.js";
+import { disconnectUserSockets } from "../../socket/socket.js";
 import setRefreshCookie from "../../utils/setRefreshCookie.js";
 
 
@@ -80,6 +81,18 @@ const createSession = async ({
 
 };
 
+
+const revokedSession = (reason) => ({
+  isActive: false,
+  isRevoked: true,
+  revokedAt: new Date(),
+  revokedReason: reason,
+});
+
+const revokeAllSessions = async (userId, reason) => {
+  await Session.updateMany({ user: userId, isRevoked: false }, revokedSession(reason));
+  disconnectUserSockets(userId);
+};
 
 const sendSuccess = (
   res,
@@ -573,21 +586,18 @@ try {
 const refreshToken =
 req.cookies.refreshToken;
 
+const targets = [{ _id: req.session._id }];
 
-if(refreshToken){
-await Session.findOneAndUpdate(
-{
-refreshTokenHash: hashToken(refreshToken),
-user:req.user.id,
-},
-{
-revoked:true,
-isActive:false,
+if (refreshToken) {
+  targets.push({ refreshTokenHash: hashToken(refreshToken) });
 }
+
+await Session.updateMany(
+  { user: req.user._id, $or: targets },
+  revokedSession("User logout")
 );
 
-}
-
+disconnectUserSockets(req.user._id);
 
 res.clearCookie(
 "refreshToken",
@@ -633,6 +643,9 @@ res,
 export const changePassword = async (req, res) => {
   try {
     const { currentPassword, newPassword } = req.body;
+    if (!currentPassword || !newPassword) {
+      return sendError(res, 400, "Current password and new password are required");
+    }
     const passwordCheck = validatePassword(newPassword);
 
 if (!passwordCheck.isValid) {
@@ -656,15 +669,8 @@ if (!passwordCheck.isValid) {
     }
 
     user.password = newPassword;
-   await Session.updateMany(
-{
-user:user._id,
-},
-{
-revoked:true,
-}
-);
     await user.save();
+    await revokeAllSessions(user._id, "Password changed");
 
     return sendSuccess(res, 200, "Password updated successfully");
 
@@ -1001,17 +1007,8 @@ export const resetPassword = async (req, res) => {
 
     user.passwordChangedAt = new Date();
 
-    await Session.updateMany(
-{
-user:user._id,
-},
-{
-revoked:true,
-}
-);
-
-
     await user.save();
+    await revokeAllSessions(user._id, "Password reset");
 
 
     return sendSuccess(
@@ -1076,8 +1073,8 @@ user: decoded.id,
 
 refreshTokenHash:
 hashToken(refreshToken),
-
-revoked:false,
+isActive:true,
+isRevoked:false,
 
 });
 
@@ -1099,7 +1096,8 @@ if(
 session.expiresAt < Date.now()
 ){
 
-session.revoked=true;
+session.isActive = false;
+session.isRevoked = true;
 
 await session.save();
 

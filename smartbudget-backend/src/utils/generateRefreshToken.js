@@ -24,6 +24,7 @@
 
 
 
+import crypto from "node:crypto";
 import jwt from "jsonwebtoken";
 
 const generateRefreshToken = (
@@ -47,6 +48,9 @@ const generateRefreshToken = (
     {
       expiresIn:
         process.env.JWT_REFRESH_EXPIRE || "30d",
+
+      // Two sign-ins in the same second must not produce the same token.
+      jwtid: crypto.randomUUID(),
     }
   );
 
