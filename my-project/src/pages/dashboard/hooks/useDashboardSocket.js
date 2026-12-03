@@ -84,6 +84,9 @@ const getSocket = () => {
     socket = io(SOCKET_URL, {
       autoConnect: false,
 
+      // Read on every (re)connect so a refreshed token is used.
+      auth: (callback) => callback({ token: localStorage.getItem("token") }),
+
       withCredentials: true,
 
       transports: ["websocket", "polling"],
