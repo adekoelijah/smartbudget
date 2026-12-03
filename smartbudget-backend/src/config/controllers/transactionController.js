@@ -82,6 +82,26 @@ const emitDashboardUpdates = async (
 };
 
 /* ===============================
+   FOLLOW-UP WORK AFTER A WRITE
+================================= */
+
+// The transaction is already saved by the time this runs, so a failure here
+// must not turn the request into an error: clients would retry and duplicate it.
+const runAfterWrite = async (userId, transaction, actionType) => {
+  try {
+    await updateBudgetTotals(userId);
+  } catch (error) {
+    console.error("BUDGET_RECALCULATION_ERROR:", error);
+  }
+
+  try {
+    await emitDashboardUpdates(userId, transaction, actionType);
+  } catch (error) {
+    console.error("DASHBOARD_EMIT_ERROR:", error.message);
+  }
+};
+
+/* ===============================
    GET ALL TRANSACTIONS
 ================================= */
 
@@ -141,13 +161,6 @@ export const createTransaction = async (
         date,
       });
 
-    /* ===============================
-       SYNC BUDGETS
-    ================================= */
-
-    await updateBudgetTotals(
-      req.user._id
-    );
 
     /* ===============================
        CREATE NOTIFICATION
@@ -205,15 +218,7 @@ export const createTransaction = async (
       );
     }
 
-    /* ===============================
-       EMIT DASHBOARD UPDATES
-    ================================= */
-
-    await emitDashboardUpdates(
-      req.user._id,
-      transaction,
-      "transaction:created"
-    );
+    await runAfterWrite(req.user._id, transaction, "transaction:created");
 
     /* ===============================
        RESPONSE
@@ -262,23 +267,7 @@ export const updateTransaction = async (
 
     await transaction.save();
 
-    /* ===============================
-       SYNC BUDGETS
-    ================================= */
-
-    await updateBudgetTotals(
-      req.user._id
-    );
-
-    /* ===============================
-       EMIT DASHBOARD UPDATES
-    ================================= */
-
-    await emitDashboardUpdates(
-      req.user._id,
-      transaction,
-      "transaction:updated"
-    );
+    await runAfterWrite(req.user._id, transaction, "transaction:updated");
 
     return res.json(transaction);
   } catch (err) {
@@ -314,23 +303,7 @@ export const deleteTransaction = async (
       });
     }
 
-    /* ===============================
-       SYNC BUDGETS
-    ================================= */
-
-    await updateBudgetTotals(
-      req.user._id
-    );
-
-    /* ===============================
-       EMIT DASHBOARD UPDATES
-    ================================= */
-
-    await emitDashboardUpdates(
-      req.user._id,
-      deleted,
-      "transaction:deleted"
-    );
+    await runAfterWrite(req.user._id, deleted, "transaction:deleted");
 
     return res.status(204).send();
   } catch (err) {
