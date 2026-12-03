@@ -1,3 +1,4 @@
+
 import {
   AlertCircle,
   CalendarDays,
@@ -26,14 +27,6 @@ const MAX_DESCRIPTION_LENGTH = 500;
 const MAX_CURRENCY_LENGTH = 3;
 const MAX_NAME_LENGTH = 100;
 
-const DEFAULT_FORM = {
-  name: "",
-  targetAmount: "",
-  currency: DEFAULT_CURRENCY,
-  targetDate: "",
-  description: "",
-};
-
 const DEFAULT_ERROR_MESSAGE =
   "Unable to save the savings goal. Please try again.";
 
@@ -47,7 +40,9 @@ const isObject = (value) =>
   !Array.isArray(value);
 
 const normalizeString = (value) =>
-  typeof value === "string" ? value.trim() : "";
+  typeof value === "string"
+    ? value.trim()
+    : "";
 
 const normalizeCurrency = (
   value,
@@ -67,7 +62,9 @@ const normalizeCurrency = (
 };
 
 const normalizeDate = (value) => {
-  if (!value) return "";
+  if (!value) {
+    return "";
+  }
 
   const match = String(value).match(
     /^(\d{4}-\d{2}-\d{2})/
@@ -99,7 +96,8 @@ const getErrorMessage = (error) => {
 
   if (typeof error === "string") {
     return (
-      error.trim() || DEFAULT_ERROR_MESSAGE
+      error.trim() ||
+      DEFAULT_ERROR_MESSAGE
     );
   }
 
@@ -236,91 +234,15 @@ const CreateSavingsGoalModal = ({
   className = "",
 }) => {
   /* =======================================================
-     STABLE SOURCE
-
-     Important:
-     Do not use the initialValues object itself as the
-     identity of the form.
-
-     Parent components may recreate the object on every
-     render. We identify the logical goal instead.
-  ======================================================= */
-
-  const sourceKey = useMemo(() => {
-    const source = isObject(initialValues)
-      ? initialValues
-      : {};
-
-    const id =
-      source.id ??
-      source._id ??
-      source.goalId ??
-      "new";
-
-    return [
-      open ? "open" : "closed",
-      String(id),
-      normalizeCurrency(
-        source.currency ?? currency,
-        currency
-      ),
-      normalizeString(
-        source.name ?? source.title ?? ""
-      ),
-      String(
-        source.targetAmount ??
-          source.amount ??
-          ""
-      ),
-      normalizeDate(
-        source.targetDate
-      ),
-    ].join("|");
-  }, [
-    open,
-    initialValues,
-    currency,
-  ]);
-
-  /* =======================================================
-     INITIAL FORM
-
-     This is derived from props.
-  ======================================================= */
-
-  const initialForm = useMemo(
-    () =>
-      buildInitialForm(
-        initialValues,
-        currency
-      ),
-    [
-      initialValues,
-      currency,
-    ]
-  );
-
-  /* =======================================================
      FORM STATE
-
-     The sourceKey allows us to switch between different
-     logical modal instances without an effect that calls
-     setState synchronously.
   ======================================================= */
 
-  const [draft, setDraft] = useState(() => ({
-    sourceKey,
-    values: initialForm,
-  }));
-
-  const form =
-    draft.sourceKey === sourceKey
-      ? draft.values
-      : initialForm;
-
-  /* =======================================================
-     VALIDATION STATE
-  ======================================================= */
+  const [form, setForm] = useState(() =>
+    buildInitialForm(
+      initialValues,
+      currency
+    )
+  );
 
   const [errors, setErrors] = useState({});
 
@@ -334,11 +256,12 @@ const CreateSavingsGoalModal = ({
   const mountedRef = useRef(false);
   const submissionIdRef = useRef(0);
   const nameInputRef = useRef(null);
+  const previousOpenRef = useRef(false);
+  const previousInitialValuesKey =
+    useRef("");
 
   /* =======================================================
      MOUNT TRACKING
-
-     This effect only tracks lifecycle.
   ======================================================= */
 
   useEffect(() => {
@@ -350,20 +273,95 @@ const CreateSavingsGoalModal = ({
   }, []);
 
   /* =======================================================
+     INITIAL VALUES KEY
+  ======================================================= */
+
+  const initialValuesKey = useMemo(() => {
+    if (!isObject(initialValues)) {
+      return "new";
+    }
+
+    return JSON.stringify({
+      id:
+        initialValues.id ??
+        initialValues._id ??
+        initialValues.goalId ??
+        null,
+
+      name:
+        initialValues.name ??
+        initialValues.title ??
+        "",
+
+      targetAmount:
+        initialValues.targetAmount ??
+        initialValues.amount ??
+        "",
+
+      currency:
+        initialValues.currency ??
+        currency,
+
+      targetDate:
+        initialValues.targetDate ??
+        "",
+
+      description:
+        initialValues.description ??
+        "",
+    });
+  }, [
+    initialValues,
+    currency,
+  ]);
+
+  /* =======================================================
+     FORM RESET
+  ======================================================= */
+
+  useEffect(() => {
+    const justOpened =
+      open && !previousOpenRef.current;
+
+    const valuesChanged =
+      previousInitialValuesKey.current !==
+      initialValuesKey;
+
+    if (
+      justOpened ||
+      (open && valuesChanged)
+    ) {
+      setForm(
+        buildInitialForm(
+          initialValues,
+          currency
+        )
+      );
+
+      setErrors({});
+      setSubmitError("");
+
+      previousInitialValuesKey.current =
+        initialValuesKey;
+    }
+
+    previousOpenRef.current = open;
+  }, [
+    open,
+    initialValues,
+    currency,
+    initialValuesKey,
+  ]);
+
+  /* =======================================================
      FIELD UPDATE
   ======================================================= */
 
   const updateField = useCallback(
     (field, value) => {
-      setDraft((previous) => ({
-        sourceKey,
-        values: {
-          ...(previous.sourceKey === sourceKey
-            ? previous.values
-            : initialForm),
-
-          [field]: value,
-        },
+      setForm((previous) => ({
+        ...previous,
+        [field]: value,
       }));
 
       setErrors((previous) => {
@@ -382,10 +380,7 @@ const CreateSavingsGoalModal = ({
 
       setSubmitError("");
     },
-    [
-      sourceKey,
-      initialForm,
-    ]
+    []
   );
 
   /* =======================================================
@@ -410,35 +405,41 @@ const CreateSavingsGoalModal = ({
   );
 
   /* =======================================================
-     NORMALIZED PAYLOAD
+     PAYLOAD
   ======================================================= */
 
-  const payload = useMemo(() => {
-    const amount = normalizeAmount(
-      form.targetAmount
-    );
+  const buildPayload = useCallback(() => {
+    const targetAmount =
+      normalizeAmount(
+        form.targetAmount
+      );
 
     return {
       name: normalizeString(
         form.name
       ),
 
-      targetAmount: amount,
+      targetAmount,
 
       currency: normalizeCurrency(
         form.currency,
         currency
       ),
 
-      targetDate:
-        normalizeDate(
-          form.targetDate
-        ) || null,
+      targetDate: normalizeDate(
+        form.targetDate
+      ),
 
-      description:
-        normalizeString(
-          form.description
-        ) || undefined,
+      ...(normalizeString(
+        form.description
+      )
+        ? {
+            description:
+              normalizeString(
+                form.description
+              ),
+          }
+        : {}),
     };
   }, [
     form,
@@ -451,6 +452,48 @@ const CreateSavingsGoalModal = ({
 
   const validateForm = useCallback(
     (values) => {
+      const localErrors = {};
+
+      if (!values.name) {
+        localErrors.name =
+          "Savings goal name is required";
+      }
+
+      if (
+        values.targetAmount === "" ||
+        !Number.isFinite(
+          Number(values.targetAmount)
+        ) ||
+        Number(values.targetAmount) <= 0
+      ) {
+        localErrors.targetAmount =
+          "Target amount must be greater than zero";
+      }
+
+      if (!values.targetDate) {
+        localErrors.targetDate =
+          "Target date is required";
+      }
+
+      if (
+        values.targetDate &&
+        !/^\d{4}-\d{2}-\d{2}$/.test(
+          values.targetDate
+        )
+      ) {
+        localErrors.targetDate =
+          "Please provide a valid target date";
+      }
+
+      if (
+        Object.keys(localErrors).length > 0
+      ) {
+        return {
+          valid: false,
+          errors: localErrors,
+        };
+      }
+
       try {
         return normalizeValidationResult(
           validateSavingsGoal(values)
@@ -459,7 +502,8 @@ const CreateSavingsGoalModal = ({
         return {
           valid: false,
           errors: {
-            form: getErrorMessage(error),
+            form:
+              getErrorMessage(error),
           },
         };
       }
@@ -481,22 +525,62 @@ const CreateSavingsGoalModal = ({
 
       setSubmitError("");
 
+      const nextPayload =
+        buildPayload();
+
+      /*
+       * Validate exactly what will be submitted.
+       */
       const validation =
-        validateForm(payload);
+        validateForm(nextPayload);
 
       if (!validation.valid) {
         setErrors(
           validation.errors || {}
         );
+
+        return;
+      }
+
+      /*
+       * Defensive backend-contract check.
+       */
+      if (
+        !nextPayload.name ||
+        nextPayload.targetAmount === "" ||
+        nextPayload.targetAmount <= 0 ||
+        !nextPayload.targetDate
+      ) {
+        setErrors({
+          name:
+            !nextPayload.name
+              ? "Savings goal name is required"
+              : "",
+
+          targetAmount:
+            nextPayload.targetAmount === "" ||
+            nextPayload.targetAmount <= 0
+              ? "Target amount must be greater than zero"
+              : "",
+
+          targetDate:
+            !nextPayload.targetDate
+              ? "Target date is required"
+              : "",
+        });
+
         return;
       }
 
       setErrors({});
 
-      if (typeof onSubmit !== "function") {
+      if (
+        typeof onSubmit !== "function"
+      ) {
         setSubmitError(
           "Goal submission is not configured."
         );
+
         return;
       }
 
@@ -505,23 +589,16 @@ const CreateSavingsGoalModal = ({
 
       try {
         const result =
-          await onSubmit(payload);
+          await onSubmit(
+            nextPayload
+          );
 
-        /*
-         * The parent can explicitly reject a submission
-         * by returning false.
-         */
         if (result === false) {
           throw new Error(
             DEFAULT_ERROR_MESSAGE
           );
         }
 
-        /*
-         * Ignore an old async response if another
-         * submission happened afterward or the component
-         * was unmounted.
-         */
         if (
           !mountedRef.current ||
           submissionId !==
@@ -529,11 +606,6 @@ const CreateSavingsGoalModal = ({
         ) {
           return;
         }
-
-        /*
-         * Successful close/refresh should normally be
-         * controlled by the parent page.
-         */
       } catch (error) {
         if (
           !mountedRef.current ||
@@ -551,8 +623,8 @@ const CreateSavingsGoalModal = ({
     [
       open,
       loading,
+      buildPayload,
       validateForm,
-      payload,
       onSubmit,
     ]
   );
@@ -623,7 +695,8 @@ const CreateSavingsGoalModal = ({
     const previousOverflow =
       document.body.style.overflow;
 
-    document.body.style.overflow = "hidden";
+    document.body.style.overflow =
+      "hidden";
 
     return () => {
       document.body.style.overflow =
@@ -640,22 +713,18 @@ const CreateSavingsGoalModal = ({
       return undefined;
     }
 
-    const timer = window.setTimeout(() => {
-      nameInputRef.current?.focus();
-    }, 50);
+    const timer =
+      window.setTimeout(() => {
+        nameInputRef.current?.focus();
+      }, 50);
 
     return () => {
       window.clearTimeout(timer);
     };
-  }, [
-    open,
-    sourceKey,
-  ]);
+  }, [open, initialValuesKey]);
 
   /* =======================================================
      TODAY
-
-     Local date avoids UTC timezone problems.
   ======================================================= */
 
   const today = useMemo(() => {
@@ -740,10 +809,7 @@ const CreateSavingsGoalModal = ({
 
   return (
     <div
-      className="
-        fixed inset-0 z-[100] flex items-center justify-center
-        p-4 sm:p-6
-      "
+      className="z-[100] fixed inset-0 flex justify-center items-center p-4 sm:p-6"
       role="presentation"
       onMouseDown={
         handleBackdropMouseDown
@@ -751,11 +817,7 @@ const CreateSavingsGoalModal = ({
     >
       {/* Backdrop */}
       <div
-        className="
-          absolute inset-0
-          bg-slate-950/50
-          backdrop-blur-sm
-        "
+        className="absolute inset-0 bg-slate-950/50 backdrop-blur-sm"
         aria-hidden="true"
       /
       >
@@ -782,34 +844,15 @@ const CreateSavingsGoalModal = ({
           event.stopPropagation()
         }
       >
-        {/* =================================================
-            HEADER
-        ================================================= */}
-
+        {/* HEADER */}
         <header
-          className="
-            flex items-start justify-between
-            px-5 sm:px-6 py-4
-            border-b border-slate-200
-            gap-4
-          "
+          className="flex justify-between items-start gap-4 px-5 sm:px-6 py-4 border-slate-200 border-b"
         >
           <div
-            className="
-              flex items-start
-              min-w-0
-              gap-3
-            "
+            className="flex items-start gap-3 min-w-0"
           >
             <div
-              className="
-                flex items-center justify-center
-                h-10 w-10
-                text-blue-600
-                bg-blue-50
-                rounded-xl
-                shrink-0
-              "
+              className="flex justify-center items-center bg-blue-50 rounded-xl w-10 h-10 text-blue-600 shrink-0"
               aria-hidden="true"
             >
               <Target
@@ -819,25 +862,18 @@ const CreateSavingsGoalModal = ({
             </div>
 
             <div
-              className="
-                min-w-0
-              "
+              className="min-w-0"
             >
               <h2
                 id="create-savings-goal-title"
-                className="
-                  text-base text-slate-900 font-semibold
-                "
+                className="font-semibold text-slate-900 text-base"
               >
                 {title}
               </h2>
 
               <p
                 id="create-savings-goal-description"
-                className="
-                  mt-1
-                  text-sm text-slate-500 leading-5
-                "
+                className="mt-1 text-slate-500 text-sm leading-5"
               >
                 Define what you want to
                 save for and your target
@@ -851,16 +887,7 @@ const CreateSavingsGoalModal = ({
             onClick={handleClose}
             disabled={isBusy}
             aria-label="Close savings goal dialog"
-            className="
-              flex items-center justify-center
-              h-9 w-9
-              text-slate-500 hover:text-slate-700
-              hover:bg-slate-100
-              rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/30
-              transition disabled:opacity-50
-              disabled:cursor-not-allowed
-              shrink-0
-            "
+            className="flex justify-center items-center hover:bg-slate-100 disabled:opacity-50 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/30 w-9 h-9 text-slate-500 hover:text-slate-700 transition disabled:cursor-not-allowed shrink-0"
           >
             <X
               size={18}
@@ -869,37 +896,21 @@ const CreateSavingsGoalModal = ({
           </button>
         </header>
 
-        {/* =================================================
-            FORM
-        ================================================= */}
-
+        {/* FORM */}
         <form
           onSubmit={handleSubmit}
           noValidate
-          className="
-            space-y-5 px-5 sm:px-6 py-5
-          "
+          className="space-y-5 px-5 sm:px-6 py-5"
         >
-          {/* General Error */}
-
+          {/* GENERAL ERROR */}
           {(formError || submitError) && (
             <div
               role="alert"
-              className="
-                flex items-start
-                px-4 py-3
-                text-sm text-red-700
-                bg-red-50
-                rounded-xl border border-red-200
-                gap-3
-              "
+              className="flex items-start gap-3 bg-red-50 px-4 py-3 border border-red-200 rounded-xl text-red-700 text-sm"
             >
               <AlertCircle
                 size={18}
-                className="
-                  mt-0.5
-                  shrink-0
-                "
+                className="mt-0.5 shrink-0"
                 aria-hidden="true"
               /
               >
@@ -911,18 +922,11 @@ const CreateSavingsGoalModal = ({
             </div>
           )}
 
-          {/* =================================================
-              GOAL NAME
-          ================================================= */}
-
+          {/* GOAL NAME */}
           <div>
             <label
               htmlFor="saving-goal-name"
-              className="
-                block
-                mb-2
-                text-sm text-slate-700 font-medium
-              "
+              className="block mb-2 font-medium text-slate-700 text-sm"
             >
               Goal name
             </label>
@@ -942,6 +946,7 @@ const CreateSavingsGoalModal = ({
               autoComplete="off"
               disabled={isBusy}
               maxLength={MAX_NAME_LENGTH}
+              required
               aria-invalid={Boolean(
                 nameError
               )}
@@ -950,73 +955,38 @@ const CreateSavingsGoalModal = ({
                   ? "saving-goal-name-error"
                   : undefined
               }
-              className="
-                w-full rounded-xl
-                border border-slate-300
-                bg-white
-                px-4 py-3
-                text-sm text-slate-900
-                outline-none
-                transition
-                placeholder:text-slate-400
-                focus:border-blue-500
-                focus:ring-4
-                focus:ring-blue-500/10
-                disabled:cursor-not-allowed
-                disabled:bg-slate-50
-              "
+              className="bg-white disabled:bg-slate-50 px-4 py-3 border border-slate-300 focus:border-blue-500 rounded-xl outline-none focus:ring-4 focus:ring-blue-500/10 w-full text-slate-900 placeholder:text-slate-400 text-sm transition disabled:cursor-not-allowed"
             />
 
             {nameError && (
               <p
                 id="saving-goal-name-error"
-                className="
-                  mt-1.5
-                  text-xs text-red-600
-                "
+                className="mt-1.5 text-red-600 text-xs"
               >
                 {nameError}
               </p>
             )}
           </div>
 
-          {/* =================================================
-              AMOUNT + CURRENCY
-          ================================================= */}
-
+          {/* AMOUNT + CURRENCY */}
           <div
-            className="
-              grid grid-cols-1 sm:grid-cols-[1fr_110px]
-              gap-4
-            "
+            className="gap-4 grid grid-cols-1 sm:grid-cols-[1fr_110px]"
           >
-            {/* Amount */}
-
+            {/* AMOUNT */}
             <div>
               <label
                 htmlFor="saving-goal-target"
-                className="
-                  block
-                  mb-2
-                  text-sm text-slate-700 font-medium
-                "
+                className="block mb-2 font-medium text-slate-700 text-sm"
               >
                 Target amount
               </label>
 
               <div
-                className="
-                  relative
-                "
+                className="relative"
               >
                 <Wallet
                   size={17}
-                  className="
-                    absolute left-3 top-1/2
-                    text-slate-400
-                    pointer-events-none
-                    -translate-y-1/2
-                  "
+                  className="top-1/2 left-3 absolute text-slate-400 -translate-y-1/2 pointer-events-none"
                   aria-hidden="true"
                 /
                 >
@@ -1024,7 +994,7 @@ const CreateSavingsGoalModal = ({
                 <input
                   id="saving-goal-target"
                   type="number"
-                  min="0"
+                  min="0.01"
                   step="0.01"
                   inputMode="decimal"
                   value={
@@ -1038,6 +1008,7 @@ const CreateSavingsGoalModal = ({
                   }
                   placeholder="0.00"
                   disabled={isBusy}
+                  required
                   aria-invalid={Boolean(
                     targetAmountError
                   )}
@@ -1048,31 +1019,14 @@ const CreateSavingsGoalModal = ({
                         ? "saving-goal-target-preview"
                         : undefined
                   }
-                  className="
-                    w-full rounded-xl
-                    border border-slate-300
-                    bg-white
-                    py-3 pl-10 pr-4
-                    text-sm text-slate-900
-                    outline-none
-                    transition
-                    placeholder:text-slate-400
-                    focus:border-blue-500
-                    focus:ring-4
-                    focus:ring-blue-500/10
-                    disabled:cursor-not-allowed
-                    disabled:bg-slate-50
-                  "
+                  className="bg-white disabled:bg-slate-50 py-3 pr-4 pl-10 border border-slate-300 focus:border-blue-500 rounded-xl outline-none focus:ring-4 focus:ring-blue-500/10 w-full text-slate-900 placeholder:text-slate-400 text-sm transition disabled:cursor-not-allowed"
                 />
               </div>
 
               {targetAmountError && (
                 <p
                   id="saving-goal-target-error"
-                  className="
-                    mt-1.5
-                    text-xs text-red-600
-                  "
+                  className="mt-1.5 text-red-600 text-xs"
                 >
                   {targetAmountError}
                 </p>
@@ -1081,16 +1035,11 @@ const CreateSavingsGoalModal = ({
               {formattedTargetAmount && (
                 <p
                   id="saving-goal-target-preview"
-                  className="
-                    mt-1.5
-                    text-xs text-slate-500
-                  "
+                  className="mt-1.5 text-slate-500 text-xs"
                 >
                   Target:{" "}
                   <span
-                    className="
-                      font-medium text-slate-700
-                    "
+                    className="font-medium text-slate-700"
                   >
                     {
                       formattedTargetAmount
@@ -1100,16 +1049,11 @@ const CreateSavingsGoalModal = ({
               )}
             </div>
 
-            {/* Currency */}
-
+            {/* CURRENCY */}
             <div>
               <label
                 htmlFor="saving-goal-currency"
-                className="
-                  block
-                  mb-2
-                  text-sm text-slate-700 font-medium
-                "
+                className="block mb-2 font-medium text-slate-700 text-sm"
               >
                 Currency
               </label>
@@ -1146,30 +1090,13 @@ const CreateSavingsGoalModal = ({
                     ? "saving-goal-currency-error"
                     : undefined
                 }
-                className="
-                  w-full rounded-xl
-                  border border-slate-300
-                  bg-white
-                  px-4 py-3
-                  text-sm font-medium
-                  uppercase text-slate-900
-                  outline-none
-                  transition
-                  focus:border-blue-500
-                  focus:ring-4
-                  focus:ring-blue-500/10
-                  disabled:cursor-not-allowed
-                  disabled:bg-slate-50
-                "
+                className="bg-white disabled:bg-slate-50 px-4 py-3 border border-slate-300 focus:border-blue-500 rounded-xl outline-none focus:ring-4 focus:ring-blue-500/10 w-full font-medium text-slate-900 text-sm uppercase transition disabled:cursor-not-allowed"
               />
 
               {currencyError && (
                 <p
                   id="saving-goal-currency-error"
-                  className="
-                    mt-1.5
-                    text-xs text-red-600
-                  "
+                  className="mt-1.5 text-red-600 text-xs"
                 >
                   {currencyError}
                 </p>
@@ -1177,43 +1104,26 @@ const CreateSavingsGoalModal = ({
             </div>
           </div>
 
-          {/* =================================================
-              TARGET DATE
-          ================================================= */}
-
+          {/* TARGET DATE */}
           <div>
             <label
               htmlFor="saving-goal-date"
-              className="
-                block
-                mb-2
-                text-sm text-slate-700 font-medium
-              "
+              className="block mb-2 font-medium text-slate-700 text-sm"
             >
               Target date
               <span
-                className="
-                  ml-1
-                  font-normal text-slate-400
-                "
+                className="ml-1 font-normal text-red-500"
               >
-                (optional)
+                *
               </span>
             </label>
 
             <div
-              className="
-                relative
-              "
+              className="relative"
             >
               <CalendarDays
                 size={17}
-                className="
-                  absolute left-3 top-1/2
-                  text-slate-400
-                  pointer-events-none
-                  -translate-y-1/2
-                "
+                className="top-1/2 left-3 absolute text-slate-400 -translate-y-1/2 pointer-events-none"
                 aria-hidden="true"
               /
               >
@@ -1232,6 +1142,7 @@ const CreateSavingsGoalModal = ({
                 }
                 min={today}
                 disabled={isBusy}
+                required
                 aria-invalid={Boolean(
                   targetDateError
                 )}
@@ -1240,71 +1151,47 @@ const CreateSavingsGoalModal = ({
                     ? "saving-goal-date-error"
                     : undefined
                 }
-                className="
-                  w-full rounded-xl
-                  border border-slate-300
-                  bg-white
-                  py-3 pl-10 pr-4
-                  text-sm text-slate-900
-                  outline-none
-                  transition
-                  focus:border-blue-500
-                  focus:ring-4
-                  focus:ring-blue-500/10
-                  disabled:cursor-not-allowed
-                  disabled:bg-slate-50
-                "
+                className="bg-white disabled:bg-slate-50 py-3 pr-4 pl-10 border border-slate-300 focus:border-blue-500 rounded-xl outline-none focus:ring-4 focus:ring-blue-500/10 w-full text-slate-900 text-sm transition disabled:cursor-not-allowed"
               />
             </div>
 
             {targetDateError && (
               <p
                 id="saving-goal-date-error"
-                className="
-                  mt-1.5
-                  text-xs text-red-600
-                "
+                className="mt-1.5 text-red-600 text-xs"
               >
                 {targetDateError}
               </p>
             )}
           </div>
 
-          {/* =================================================
-              DESCRIPTION
-          ================================================= */}
-
+          {/* DESCRIPTION */}
           <div>
             <div
-              className="
-                flex items-center justify-between
-                mb-2
-              "
+              className="flex justify-between items-center mb-2"
             >
               <label
                 htmlFor="saving-goal-description"
-                className="
-                  text-sm text-slate-700 font-medium
-                "
+                className="font-medium text-slate-700 text-sm"
               >
                 Description
                 <span
-                  className="
-                    ml-1
-                    font-normal text-slate-400
-                  "
+                  className="ml-1 font-normal text-slate-400"
                 >
                   (optional)
                 </span>
               </label>
 
               <span
-                className="
-                  text-xs text-slate-400
-                "
+                className="text-slate-400 text-xs"
               >
-                {form.description.length}/
-                {MAX_DESCRIPTION_LENGTH}
+                {
+                  form.description.length
+                }
+                /
+                {
+                  MAX_DESCRIPTION_LENGTH
+                }
               </span>
             </div>
 
@@ -1336,63 +1223,28 @@ const CreateSavingsGoalModal = ({
                   ? "saving-goal-description-error"
                   : undefined
               }
-              className="
-                w-full resize-none
-                rounded-xl
-                border border-slate-300
-                bg-white
-                px-4 py-3
-                text-sm leading-5
-                text-slate-900
-                outline-none
-                transition
-                placeholder:text-slate-400
-                focus:border-blue-500
-                focus:ring-4
-                focus:ring-blue-500/10
-                disabled:cursor-not-allowed
-                disabled:bg-slate-50
-              "
+              className="bg-white disabled:bg-slate-50 px-4 py-3 border border-slate-300 focus:border-blue-500 rounded-xl outline-none focus:ring-4 focus:ring-blue-500/10 w-full text-slate-900 placeholder:text-slate-400 text-sm leading-5 transition resize-none disabled:cursor-not-allowed"
             />
 
             {descriptionError && (
               <p
                 id="saving-goal-description-error"
-                className="
-                  mt-1.5
-                  text-xs text-red-600
-                "
+                className="mt-1.5 text-red-600 text-xs"
               >
                 {descriptionError}
               </p>
             )}
           </div>
 
-          {/* =================================================
-              ACTIONS
-          ================================================= */}
-
+          {/* ACTIONS */}
           <div
-            className="
-              flex flex-col-reverse sm:flex-row sm:justify-end
-              pt-5
-              border-t border-slate-100
-              gap-3
-            "
+            className="flex sm:flex-row flex-col-reverse sm:justify-end gap-3 pt-5 border-slate-100 border-t"
           >
             <button
               type="button"
               onClick={handleClose}
               disabled={isBusy}
-              className="
-                px-5 py-3
-                text-sm text-slate-700 font-medium
-                bg-white hover:bg-slate-50
-                rounded-xl border border-slate-300 focus:outline-none
-                focus:ring-2 focus:ring-slate-400/30
-                transition disabled:opacity-50
-                disabled:cursor-not-allowed
-              "
+              className="bg-white hover:bg-slate-50 disabled:opacity-50 px-5 py-3 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-slate-400/30 font-medium text-slate-700 text-sm transition disabled:cursor-not-allowed"
             >
               Cancel
             </button>
@@ -1400,25 +1252,13 @@ const CreateSavingsGoalModal = ({
             <button
               type="submit"
               disabled={isBusy}
-              className="
-                inline-flex items-center justify-center
-                px-5 py-3
-                text-sm text-white font-semibold
-                bg-blue-600 hover:bg-blue-700
-                rounded-xl focus:outline-none
-                focus:ring-4 focus:ring-blue-500/20
-                shadow-sm transition disabled:opacity-60
-                disabled:cursor-not-allowed
-                gap-2
-              "
+              className="inline-flex justify-center items-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 shadow-sm px-5 py-3 rounded-xl focus:outline-none focus:ring-4 focus:ring-blue-500/20 font-semibold text-white text-sm transition disabled:cursor-not-allowed"
             >
               {isBusy ? (
                 <>
                   <Loader2
                     size={17}
-                    className="
-                      animate-spin
-                    "
+                    className="animate-spin"
                     aria-hidden="true"
                   /
                   >

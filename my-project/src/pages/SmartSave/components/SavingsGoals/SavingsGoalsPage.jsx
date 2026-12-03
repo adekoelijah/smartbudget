@@ -369,20 +369,14 @@ const StatusBadge = memo(({ status }) => {
     >
       {status === "completed" && (
         <CheckCircle2
-          className="
-            h-3.5 w-3.5
-          "
+          className="w-3.5 h-3.5"
           /
         >
       )}
 
       {status === "active" && (
         <span
-          className="
-            h-1.5 w-1.5
-            bg-current
-            rounded-full
-          "
+          className="bg-current rounded-full w-1.5 h-1.5"
           /
         >
       )}
@@ -408,43 +402,27 @@ const MetricCard = memo(
   }) => {
     return (
       <div
-        className="
-          p-5
-          bg-white
-          rounded-2xl border border-slate-200
-          shadow-sm
-        "
+        className="bg-white shadow-sm p-5 border border-slate-200 rounded-2xl"
       >
         <div
-          className="
-            flex items-start justify-between
-            gap-4
-          "
+          className="flex justify-between items-start gap-4"
         >
           <div>
             <p
-              className="
-                text-xs text-slate-500 font-semibold uppercase tracking-[0.12em]
-              "
+              className="font-semibold text-slate-500 text-xs uppercase tracking-[0.12em]"
             >
               {label}
             </p>
 
             <p
-              className="
-                mt-2
-                text-2xl text-slate-950 font-bold tracking-tight
-              "
+              className="mt-2 font-bold text-slate-950 text-2xl tracking-tight"
             >
               {value}
             </p>
 
             {description && (
               <p
-                className="
-                  mt-1
-                  text-sm text-slate-500
-                "
+                className="mt-1 text-slate-500 text-sm"
               >
                 {description}
               </p>
@@ -459,9 +437,7 @@ const MetricCard = memo(
             `}
           >
             <Icon
-              className="
-                h-5 w-5
-              "
+              className="w-5 h-5"
               /
             >
           </div>
@@ -534,74 +510,41 @@ const GoalCard = memo(
 
     return (
       <article
-        className="
-          flex flex-col overflow-hidden
-          h-full
-          bg-white
-          rounded-3xl border border-slate-200 hover:border-blue-200
-          shadow-sm hover:shadow-lg transition duration-200
-          group hover:-translate-y-0.5
-        "
+        className="group flex flex-col bg-white shadow-sm hover:shadow-lg border border-slate-200 hover:border-blue-200 rounded-3xl h-full overflow-hidden transition hover:-translate-y-0.5 duration-200"
       >
         {/* =================================================
             CARD HEADER
         ================================================= */}
 
         <div
-          className="
-            p-5 sm:p-6
-            border-b border-slate-100
-          "
+          className="p-5 sm:p-6 border-slate-100 border-b"
         >
           <div
-            className="
-              flex items-start justify-between
-              gap-4
-            "
+            className="flex justify-between items-start gap-4"
           >
             <div
-              className="
-                flex items-start
-                min-w-0
-                gap-3
-              "
+              className="flex items-start gap-3 min-w-0"
             >
               <div
-                className="
-                  flex items-center justify-center
-                  h-11 w-11
-                  text-blue-600
-                  bg-blue-50
-                  rounded-xl
-                  shrink-0
-                "
+                className="flex justify-center items-center bg-blue-50 rounded-xl w-11 h-11 text-blue-600 shrink-0"
               >
                 <Target
-                  className="
-                    h-5 w-5
-                  "
+                  className="w-5 h-5"
                   /
                 >
               </div>
 
               <div
-                className="
-                  min-w-0
-                "
+                className="min-w-0"
               >
                 <h3
-                  className="
-                    truncate text-base text-slate-950 font-bold
-                  "
+                  className="font-bold text-slate-950 text-base truncate"
                 >
                   {goal?.name || "Savings Goal"}
                 </h3>
 
                 <p
-                  className="
-                    mt-1
-                    line-clamp-2 text-sm text-slate-500
-                  "
+                  className="mt-1 text-slate-500 text-sm line-clamp-2"
                 >
                   {goal?.description ||
                     "Build toward your financial target."}
@@ -618,39 +561,23 @@ const GoalCard = memo(
         ================================================= */}
 
         <div
-          className="
-            p-5 sm:p-6
-          "
+          className="p-5 sm:p-6"
         >
           <div
-            className="
-              p-5
-              bg-gradient-to-br from-blue-50 via-white to-slate-50
-              rounded-2xl border border-blue-100
-            "
+            className="bg-gradient-to-br from-blue-50 via-white to-slate-50 p-5 border border-blue-100 rounded-2xl"
           >
             <div
-              className="
-                flex items-center justify-between
-                gap-4
-              "
+              className="flex justify-between items-center gap-4"
             >
               <div>
                 <p
-                  className="
-                    text-xs text-slate-500 font-semibold uppercase
-                    tracking-[0.12em]
-                  "
+                  className="font-semibold text-slate-500 text-xs uppercase tracking-[0.12em]"
                 >
                   Target amount
                 </p>
 
                 <p
-                  className="
-                    mt-2
-                    break-words text-2xl text-slate-950 sm:text-3xl
-                    font-extrabold tracking-tight
-                  "
+                  className="mt-2 font-extrabold text-slate-950 text-2xl sm:text-3xl break-words tracking-tight"
                 >
                   {formatMoney(
                     targetAmount,
@@ -660,20 +587,10 @@ const GoalCard = memo(
               </div>
 
               <div
-                className="
-                  hidden items-center justify-center sm:flex
-                  h-12 w-12
-                  text-blue-600
-                  bg-white
-                  rounded-xl
-                  shadow-sm
-                  shrink-0
-                "
+                className="hidden sm:flex justify-center items-center bg-white shadow-sm rounded-xl w-12 h-12 text-blue-600 shrink-0"
               >
                 <CircleDollarSign
-                  className="
-                    h-6 w-6
-                  "
+                  className="w-6 h-6"
                   /
                 >
               </div>
@@ -685,32 +602,19 @@ const GoalCard = memo(
           ================================================= */}
 
           <div
-            className="
-              grid grid-cols-2
-              mt-5
-              gap-3
-            "
+            className="gap-3 grid grid-cols-2 mt-5"
           >
             <div
-              className="
-                p-4
-                bg-slate-50
-                rounded-2xl
-              "
+              className="bg-slate-50 p-4 rounded-2xl"
             >
               <p
-                className="
-                  text-xs text-slate-500 font-medium
-                "
+                className="font-medium text-slate-500 text-xs"
               >
                 Saved
               </p>
 
               <p
-                className="
-                  mt-1
-                  break-words text-base text-slate-950 font-bold
-                "
+                className="mt-1 font-bold text-slate-950 text-base break-words"
               >
                 {formatMoney(
                   savedAmount,
@@ -720,25 +624,16 @@ const GoalCard = memo(
             </div>
 
             <div
-              className="
-                p-4
-                bg-slate-50
-                rounded-2xl
-              "
+              className="bg-slate-50 p-4 rounded-2xl"
             >
               <p
-                className="
-                  text-xs text-slate-500 font-medium
-                "
+                className="font-medium text-slate-500 text-xs"
               >
                 Remaining
               </p>
 
               <p
-                className="
-                  mt-1
-                  break-words text-base text-slate-950 font-bold
-                "
+                className="mt-1 font-bold text-slate-950 text-base break-words"
               >
                 {formatMoney(
                   remainingAmount,
@@ -753,49 +648,29 @@ const GoalCard = memo(
           ================================================= */}
 
           <div
-            className="
-              mt-5
-            "
+            className="mt-5"
           >
             <div
-              className="
-                flex items-center justify-between
-                mb-2
-                gap-4
-              "
+              className="flex justify-between items-center gap-4 mb-2"
             >
               <span
-                className="
-                  text-sm text-slate-700 font-semibold
-                "
+                className="font-semibold text-slate-700 text-sm"
               >
                 Progress
               </span>
 
               <span
-                className="
-                  text-sm text-blue-600 font-bold
-                "
+                className="font-bold text-blue-600 text-sm"
               >
                 {progress.toFixed(0)}%
               </span>
             </div>
 
             <div
-              className="
-                overflow-hidden
-                h-2.5
-                bg-slate-100
-                rounded-full
-              "
+              className="bg-slate-100 rounded-full h-2.5 overflow-hidden"
             >
               <div
-                className="
-                  h-full
-                  bg-blue-600
-                  rounded-full
-                  transition-[width] duration-500
-                "
+                className="bg-blue-600 rounded-full h-full transition-[width] duration-500"
                 style={{
                   width: `${Math.min(
                     100,
@@ -812,39 +687,23 @@ const GoalCard = memo(
           ================================================= */}
 
           <div
-            className="
-              mt-5 space-y-3
-            "
+            className="space-y-3 mt-5"
           >
             <div
-              className="
-                flex items-center justify-between
-                gap-3
-              "
+              className="flex justify-between items-center gap-3"
             >
               <div
-                className="
-                  flex items-center
-                  min-w-0
-                  text-sm text-slate-600
-                  gap-2
-                "
+                className="flex items-center gap-2 min-w-0 text-slate-600 text-sm"
               >
                 <CalendarDays
-                  className="
-                    h-4 w-4
-                    text-slate-400
-                    shrink-0
-                  "
+                  className="w-4 h-4 text-slate-400 shrink-0"
                   /
                 >
                 <span>Target date</span>
               </div>
 
               <span
-                className="
-                  text-right text-sm text-slate-900 font-semibold
-                "
+                className="font-semibold text-slate-900 text-sm text-right"
               >
                 {formatDate(targetDate)}
               </span>
@@ -853,23 +712,13 @@ const GoalCard = memo(
             {daysRemaining !== null &&
               status !== "completed" && (
                 <div
-                  className="
-                    flex items-center justify-between
-                    gap-3
-                  "
+                  className="flex justify-between items-center gap-3"
                 >
                   <div
-                    className="
-                      flex items-center
-                      text-sm text-slate-600
-                      gap-2
-                    "
+                    className="flex items-center gap-2 text-slate-600 text-sm"
                   >
                     <Clock3
-                      className="
-                        h-4 w-4
-                        text-slate-400
-                      "
+                      className="w-4 h-4 text-slate-400"
                       /
                     >
                     <span>Time remaining</span>
@@ -899,23 +748,13 @@ const GoalCard = memo(
               )}
 
             <div
-              className="
-                flex items-center justify-between
-                gap-3
-              "
+              className="flex justify-between items-center gap-3"
             >
               <div
-                className="
-                  flex items-center
-                  text-sm text-slate-600
-                  gap-2
-                "
+                className="flex items-center gap-2 text-slate-600 text-sm"
               >
                 <WalletCards
-                  className="
-                    h-4 w-4
-                    text-slate-400
-                  "
+                  className="w-4 h-4 text-slate-400"
                   /
                 >
                 <span>Saving account</span>
@@ -947,39 +786,21 @@ const GoalCard = memo(
           typeof onEdit === "function" ||
           typeof onDelete === "function") && (
           <div
-            className="
-              mt-auto p-4
-              bg-slate-50/70
-              border-t border-slate-100
-            "
+            className="bg-slate-50/70 mt-auto p-4 border-slate-100 border-t"
           >
             <div
-              className="
-                flex flex-wrap items-center
-                gap-2
-              "
+              className="flex flex-wrap items-center gap-2"
             >
               {typeof onView === "function" && (
                 <button
                   type="button"
                   onClick={handleView}
                   disabled={!goalId}
-                  className="
-                    inline-flex flex-1 items-center justify-center
-                    px-4 py-2.5
-                    text-sm text-white font-semibold
-                    bg-slate-950 hover:bg-slate-800
-                    rounded-xl
-                    transition disabled:opacity-50
-                    disabled:cursor-not-allowed
-                    gap-2
-                  "
+                  className="inline-flex flex-1 justify-center items-center gap-2 bg-slate-950 hover:bg-slate-800 disabled:opacity-50 px-4 py-2.5 rounded-xl font-semibold text-white text-sm transition disabled:cursor-not-allowed"
                 >
                   View goal
                   <ArrowUpRight
-                    className="
-                      h-4 w-4
-                    "
+                    className="w-4 h-4"
                     /
                   >
                 </button>
@@ -990,14 +811,7 @@ const GoalCard = memo(
                   type="button"
                   onClick={handleEdit}
                   disabled={!goalId}
-                  className="
-                    px-4 py-2.5
-                    text-sm text-slate-700 hover:text-blue-600 font-semibold
-                    bg-white
-                    rounded-xl border border-slate-200 hover:border-blue-200
-                    transition disabled:opacity-50
-                    disabled:cursor-not-allowed
-                  "
+                  className="bg-white disabled:opacity-50 px-4 py-2.5 border border-slate-200 hover:border-blue-200 rounded-xl font-semibold text-slate-700 hover:text-blue-600 text-sm transition disabled:cursor-not-allowed"
                 >
                   Edit
                 </button>
@@ -1008,14 +822,7 @@ const GoalCard = memo(
                   type="button"
                   onClick={handleDelete}
                   disabled={!goalId}
-                  className="
-                    px-4 py-2.5
-                    text-sm text-slate-700 hover:text-red-600 font-semibold
-                    bg-white
-                    rounded-xl border border-slate-200 hover:border-red-200
-                    transition disabled:opacity-50
-                    disabled:cursor-not-allowed
-                  "
+                  className="bg-white disabled:opacity-50 px-4 py-2.5 border border-slate-200 hover:border-red-200 rounded-xl font-semibold text-slate-700 hover:text-red-600 text-sm transition disabled:cursor-not-allowed"
                 >
                   Delete
                 </button>
@@ -1037,129 +844,70 @@ GoalCard.displayName = "GoalCard";
 const GoalsLoading = memo(() => {
   return (
     <div
-      className="
-        grid grid-cols-1 xl:grid-cols-2
-        gap-5
-      "
+      className="gap-5 grid grid-cols-1 xl:grid-cols-2"
     >
       {Array.from({ length: 4 }).map((_, index) => (
         <div
           key={index}
-          className="
-            overflow-hidden
-            p-6
-            bg-white
-            rounded-3xl border border-slate-200
-            shadow-sm
-          "
+          className="bg-white shadow-sm p-6 border border-slate-200 rounded-3xl overflow-hidden"
         >
           <div
-            className="
-              space-y-5
-              animate-pulse
-            "
+            className="space-y-5 animate-pulse"
           >
             <div
-              className="
-                flex items-center
-                gap-3
-              "
+              className="flex items-center gap-3"
             >
               <div
-                className="
-                  h-11 w-11
-                  bg-slate-200
-                  rounded-xl
-                "
+                className="bg-slate-200 rounded-xl w-11 h-11"
                 /
               >
 
               <div
-                className="
-                  flex-1
-                  space-y-2
-                "
+                className="flex-1 space-y-2"
               >
                 <div
-                  className="
-                    h-4 w-1/2
-                    bg-slate-200
-                    rounded
-                  "
+                  className="bg-slate-200 rounded w-1/2 h-4"
                   /
                 >
                 <div
-                  className="
-                    h-3 w-3/4
-                    bg-slate-100
-                    rounded
-                  "
+                  className="bg-slate-100 rounded w-3/4 h-3"
                   /
                 >
               </div>
             </div>
 
             <div
-              className="
-                h-28
-                bg-slate-100
-                rounded-2xl
-              "
+              className="bg-slate-100 rounded-2xl h-28"
               /
             >
 
             <div
-              className="
-                grid grid-cols-2
-                gap-3
-              "
+              className="gap-3 grid grid-cols-2"
             >
               <div
-                className="
-                  h-20
-                  bg-slate-100
-                  rounded-2xl
-                "
+                className="bg-slate-100 rounded-2xl h-20"
                 /
               >
               <div
-                className="
-                  h-20
-                  bg-slate-100
-                  rounded-2xl
-                "
+                className="bg-slate-100 rounded-2xl h-20"
                 /
               >
             </div>
 
             <div
-              className="
-                h-3
-                bg-slate-100
-                rounded-full
-              "
+              className="bg-slate-100 rounded-full h-3"
               /
             >
 
             <div
-              className="
-                space-y-3
-              "
+              className="space-y-3"
             >
               <div
-                className="
-                  h-4
-                  bg-slate-100
-                  rounded
-                "
+                className="bg-slate-100 rounded h-4"
                 /
               >
               <div
-                className="
-                  h-4
-                  bg-slate-100
-                  rounded
-                "
+                className="bg-slate-100 rounded h-4"
                 /
               >
             </div>
@@ -1180,46 +928,25 @@ const GoalsEmptyState = memo(
   ({ onCreate, canCreate }) => {
     return (
       <div
-        className="
-          px-6 py-14
-          text-center
-          bg-white
-          rounded-3xl border border-dashed border-slate-300
-        "
+        className="bg-white px-6 py-14 border border-slate-300 border-dashed rounded-3xl text-center"
       >
         <div
-          className="
-            flex items-center justify-center
-            h-16 w-16
-            mx-auto
-            text-blue-600
-            bg-blue-50
-            rounded-2xl
-          "
+          className="flex justify-center items-center bg-blue-50 mx-auto rounded-2xl w-16 h-16 text-blue-600"
         >
           <Target
-            className="
-              h-7 w-7
-            "
+            className="w-7 h-7"
             /
           >
         </div>
 
         <h3
-          className="
-            mt-5
-            text-xl text-slate-950 font-bold
-          "
+          className="mt-5 font-bold text-slate-950 text-xl"
         >
           No savings goals yet
         </h3>
 
         <p
-          className="
-            max-w-md
-            mx-auto mt-2
-            text-sm text-slate-500 leading-6
-          "
+          className="mx-auto mt-2 max-w-md text-slate-500 text-sm leading-6"
         >
           Create your first savings goal and turn a
           financial target into a structured savings
@@ -1230,20 +957,10 @@ const GoalsEmptyState = memo(
           <button
             type="button"
             onClick={onCreate}
-            className="
-              inline-flex items-center
-              mt-6 px-5 py-3
-              text-sm text-white font-bold
-              bg-blue-600 hover:bg-blue-700
-              rounded-xl
-              shadow-sm transition
-              gap-2
-            "
+            className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 shadow-sm mt-6 px-5 py-3 rounded-xl font-bold text-white text-sm transition"
           >
             <Plus
-              className="
-                h-4 w-4
-              "
+              className="w-4 h-4"
               /
             >
             Create your first goal
@@ -1264,47 +981,27 @@ const GoalsErrorState = memo(
   ({ message, onRetry }) => {
     return (
       <div
-        className="
-          p-5
-          bg-red-50
-          rounded-2xl border border-red-200
-        "
+        className="bg-red-50 p-5 border border-red-200 rounded-2xl"
       >
         <div
-          className="
-            flex items-start
-            gap-3
-          "
+          className="flex items-start gap-3"
         >
           <AlertCircle
-            className="
-              h-5 w-5
-              mt-0.5
-              text-red-600
-              shrink-0
-            "
+            className="mt-0.5 w-5 h-5 text-red-600 shrink-0"
             /
           >
 
           <div
-            className="
-              flex-1
-              min-w-0
-            "
+            className="flex-1 min-w-0"
           >
             <h3
-              className="
-                text-sm text-red-900 font-bold
-              "
+              className="font-bold text-red-900 text-sm"
             >
               Unable to load savings goals
             </h3>
 
             <p
-              className="
-                mt-1
-                text-sm text-red-700 leading-6
-              "
+              className="mt-1 text-red-700 text-sm leading-6"
             >
               {message}
             </p>
@@ -1313,20 +1010,10 @@ const GoalsErrorState = memo(
               <button
                 type="button"
                 onClick={onRetry}
-                className="
-                  inline-flex items-center
-                  mt-4 px-3 py-2
-                  text-sm text-red-700 font-semibold
-                  bg-white hover:bg-red-100
-                  rounded-lg border border-red-200
-                  transition
-                  gap-2
-                "
+                className="inline-flex items-center gap-2 bg-white hover:bg-red-100 mt-4 px-3 py-2 border border-red-200 rounded-lg font-semibold text-red-700 text-sm transition"
               >
                 <RefreshCw
-                  className="
-                    h-4 w-4
-                  "
+                  className="w-4 h-4"
                   /
                 >
                 Try again
@@ -1653,149 +1340,78 @@ const SavingsGoalsPage = ({
   return (
     <main
       id={pageId}
-      className="
-        min-h-full
-        px-4 sm:px-6 lg:px-8 py-6
-        bg-slate-50
-      "
+      className="bg-slate-50 px-4 sm:px-6 lg:px-8 py-6 min-h-full"
     >
       <div
-        className="
-          max-w-7xl
-          mx-auto
-        "
+        className="mx-auto max-w-7xl"
       >
         {/* =================================================
             HERO
         ================================================= */}
 
         <section
-          className="
-            overflow-hidden
-            bg-white
-            rounded-3xl border border-slate-200
-            shadow-sm
-          "
+          className="bg-white shadow-sm border border-slate-200 rounded-3xl overflow-hidden"
         >
           <div
-            className="
-              relative overflow-hidden
-              px-5 sm:px-8 py-7 sm:py-9
-            "
+            className="relative px-5 sm:px-8 py-7 sm:py-9 overflow-hidden"
           >
             <div
-              className="
-                absolute
-                h-64 w-64
-                bg-blue-100/60
-                rounded-full
-                blur-3xl
-                pointer-events-none
-                -right-24 -top-24
-              "
+              className="-top-24 -right-24 absolute bg-blue-100/60 blur-3xl rounded-full w-64 h-64 pointer-events-none"
               /
             >
 
             <div
-              className="
-                absolute left-1/3
-                h-72 w-72
-                bg-slate-100
-                rounded-full
-                blur-3xl
-                pointer-events-none
-                -bottom-32
-              "
+              className="-bottom-32 left-1/3 absolute bg-slate-100 blur-3xl rounded-full w-72 h-72 pointer-events-none"
               /
             >
 
             <div
-              className="
-                relative flex flex-col lg:flex-row lg:items-center
-                lg:justify-between
-                gap-6
-              "
+              className="relative flex lg:flex-row flex-col lg:justify-between lg:items-center gap-6"
             >
               <div
-                className="
-                  flex items-start
-                  min-w-0
-                  gap-4
-                "
+                className="flex items-start gap-4 min-w-0"
               >
                 <div
-                  className="
-                    flex items-center justify-center
-                    h-14 w-14
-                    text-white
-                    bg-blue-600
-                    rounded-2xl
-                    shadow-lg shadow-blue-600/20
-                    shrink-0
-                  "
+                  className="flex justify-center items-center bg-blue-600 shadow-blue-600/20 shadow-lg rounded-2xl w-14 h-14 text-white shrink-0"
                 >
                   <Target
-                    className="
-                      h-7 w-7
-                    "
+                    className="w-7 h-7"
                     /
                   >
                 </div>
 
                 <div
-                  className="
-                    min-w-0
-                  "
+                  className="min-w-0"
                 >
                   <div
-                    className="
-                      flex flex-wrap items-center
-                      gap-2
-                    "
+                    className="flex flex-wrap items-center gap-2"
                   >
                     <p
-                      className="
-                        text-xs text-blue-600 font-bold uppercase
-                        tracking-[0.16em]
-                      "
+                      className="font-bold text-blue-600 text-xs uppercase tracking-[0.16em]"
                     >
                       SmartSave
                     </p>
 
                     <span
-                      className="
-                        h-1 w-1
-                        bg-slate-300
-                        rounded-full
-                      "
+                      className="bg-slate-300 rounded-full w-1 h-1"
                       /
                     >
 
                     <p
-                      className="
-                        text-xs text-slate-500 font-medium
-                      "
+                      className="font-medium text-slate-500 text-xs"
                     >
                       Savings goals
                     </p>
                   </div>
 
                   <h1
-                    className="
-                      mt-2
-                      text-2xl text-slate-950 sm:text-3xl font-extrabold
-                      tracking-tight
-                    "
+                    className="mt-2 font-extrabold text-slate-950 text-2xl sm:text-3xl tracking-tight"
                   >
                     Turn financial targets into progress.
                   </h1>
 
                   <p
-                    className="
-                      max-w-2xl
-                      mt-2
-                      text-sm text-slate-500 sm:text-base leading-6
-                    "
+                    className="mt-2 max-w-2xl text-slate-500 text-sm sm:text-base leading-6"
                   >
                     Create structured savings goals, monitor
                     your progress, and keep every financial
@@ -1805,26 +1421,14 @@ const SavingsGoalsPage = ({
               </div>
 
               <div
-                className="
-                  flex flex-wrap items-center
-                  shrink-0 gap-2
-                "
+                className="flex flex-wrap items-center gap-2 shrink-0"
               >
                 {typeof refresh === "function" && (
                   <button
                     type="button"
                     onClick={handleRefresh}
                     disabled={loading}
-                    className="
-                      inline-flex items-center justify-center
-                      px-4 py-3
-                      text-sm text-slate-700 hover:text-blue-600 font-semibold
-                      bg-white
-                      rounded-xl border border-slate-200 hover:border-blue-200
-                      transition disabled:opacity-50
-                      disabled:cursor-not-allowed
-                      gap-2
-                    "
+                    className="inline-flex justify-center items-center gap-2 bg-white disabled:opacity-50 px-4 py-3 border border-slate-200 hover:border-blue-200 rounded-xl font-semibold text-slate-700 hover:text-blue-600 text-sm transition disabled:cursor-not-allowed"
                   >
                     <RefreshCw
                       className={`h-4 w-4 ${
@@ -1841,20 +1445,10 @@ const SavingsGoalsPage = ({
                   <button
                     type="button"
                     onClick={handleOpenCreate}
-                    className="
-                      inline-flex items-center justify-center
-                      px-4 py-3
-                      text-sm text-white font-bold
-                      bg-blue-600 hover:bg-blue-700
-                      rounded-xl
-                      shadow-sm transition
-                      gap-2
-                    "
+                    className="inline-flex justify-center items-center gap-2 bg-blue-600 hover:bg-blue-700 shadow-sm px-4 py-3 rounded-xl font-bold text-white text-sm transition"
                   >
                     <Plus
-                      className="
-                        h-4 w-4
-                      "
+                      className="w-4 h-4"
                       /
                     >
                     New savings goal
@@ -1870,11 +1464,7 @@ const SavingsGoalsPage = ({
         ================================================= */}
 
         <section
-          className="
-            grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4
-            mt-5
-            gap-4
-          "
+          className="gap-4 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 mt-5"
         >
           <MetricCard
             icon={Target}
@@ -1935,37 +1525,22 @@ const SavingsGoalsPage = ({
 
         {mutationError && (
           <div
-            className="
-              flex items-start
-              mt-5 p-4
-              text-sm text-red-700
-              bg-red-50
-              rounded-2xl border border-red-200
-              gap-3
-            "
+            className="flex items-start gap-3 bg-red-50 mt-5 p-4 border border-red-200 rounded-2xl text-red-700 text-sm"
           >
             <AlertCircle
-              className="
-                h-5 w-5
-                mt-0.5
-                shrink-0
-              "
+              className="mt-0.5 w-5 h-5 shrink-0"
               /
             >
 
             <div>
               <p
-                className="
-                  font-semibold
-                "
+                className="font-semibold"
               >
                 Action could not be completed
               </p>
 
               <p
-                className="
-                  mt-1
-                "
+                className="mt-1"
               >
                 {mutationError}
               </p>
@@ -1978,31 +1553,20 @@ const SavingsGoalsPage = ({
         ================================================= */}
 
         <section
-          className="
-            mt-8
-          "
+          className="mt-8"
         >
           <div
-            className="
-              flex flex-col sm:flex-row sm:items-end sm:justify-between
-              mb-4
-              gap-2
-            "
+            className="flex sm:flex-row flex-col sm:justify-between sm:items-end gap-2 mb-4"
           >
             <div>
               <h2
-                className="
-                  text-xl text-slate-950 font-extrabold tracking-tight
-                "
+                className="font-extrabold text-slate-950 text-xl tracking-tight"
               >
                 Your savings goals
               </h2>
 
               <p
-                className="
-                  mt-1
-                  text-sm text-slate-500
-                "
+                className="mt-1 text-slate-500 text-sm"
               >
                 A clear view of where your savings stand.
               </p>
@@ -2011,9 +1575,7 @@ const SavingsGoalsPage = ({
             {!loading &&
               normalizedGoals.length > 0 && (
                 <p
-                  className="
-                    text-sm text-slate-500 font-medium
-                  "
+                  className="font-medium text-slate-500 text-sm"
                 >
                   {normalizedGoals.length}{" "}
                   {normalizedGoals.length === 1
@@ -2061,10 +1623,7 @@ const SavingsGoalsPage = ({
             !error &&
             normalizedGoals.length > 0 && (
               <div
-                className="
-                  grid grid-cols-1 xl:grid-cols-2
-                  gap-5
-                "
+                className="gap-5 grid grid-cols-1 xl:grid-cols-2"
               >
                 {normalizedGoals.map((goal) => {
                   /*
