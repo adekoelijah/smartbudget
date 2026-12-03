@@ -13,7 +13,11 @@ export const PASSWORD = "Passw0rd!";
 
 export const startTestServer = async ({ onServer } = {}) => {
   // A replica set is required because parts of the app use transactions.
-  const mongo = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
+  const mongo = await MongoMemoryReplSet.create({
+    replSet: { count: 1 },
+    // Starting mongod can be slow on a busy Windows machine.
+    instanceOpts: [{ launchTimeout: 60_000 }],
+  });
   mongoose.set("strictQuery", true); // mirrors src/config/db.js
   await mongoose.connect(mongo.getUri("smartbudget-test"));
   await Promise.all(Object.values(mongoose.models).map((model) => model.init()));
