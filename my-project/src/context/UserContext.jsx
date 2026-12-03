@@ -333,6 +333,7 @@ export const UserProvider = ({
         return {
           success: true,
           user: updatedUser,
+          message: response?.message,
         };
       } catch (error) {
         const message =

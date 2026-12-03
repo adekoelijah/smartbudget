@@ -1,5 +1,7 @@
 
 import User from "../../models/User.js";
+import { sendEmail } from "../../services/emailService.js";
+import { verificationEmailTemplate } from "../../services/authEmailTemplates.js";
 
 /* =========================================
    SANITIZE USER
@@ -13,6 +15,7 @@ const sanitizeUser = (user) => ({
     user.fullName ||
     `${user.firstName || ""} ${user.lastName || ""}`.trim(),
   email: user.email,
+  pendingEmail: user.pendingEmail || null,
   avatar: user.avatar || "",
   role: user.role,
   status: user.status,
@@ -79,7 +82,7 @@ export const updateCurrentUser = async (req, res) => {
       });
     }
 
-    const user = await User.findById(userId);
+    const user = await User.findById(userId).select("+password");
 
     if (!user) {
       return res.status(404).json({
@@ -93,7 +96,10 @@ export const updateCurrentUser = async (req, res) => {
       lastName,
       email,
       avatar,
+      currentPassword,
     } = req.body;
+
+    let emailChangeToken = null;
 
     /* -----------------------------------------
        VALIDATE FIRST NAME
@@ -131,23 +137,36 @@ export const updateCurrentUser = async (req, res) => {
 
     /* -----------------------------------------
        UPDATE EMAIL
-       
-       NOTE:
-       Email changes should ideally trigger
-       email verification again.
+       Needs the password, and takes effect only
+       after the new address is confirmed.
     ----------------------------------------- */
 
     if (email !== undefined) {
-      const normalizedEmail = email.trim().toLowerCase();
+      const normalizedEmail = String(email).trim().toLowerCase();
 
-      if (!normalizedEmail) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
         return res.status(400).json({
           success: false,
-          message: "Email address cannot be empty.",
+          message: "Please enter a valid email address.",
         });
       }
 
       if (normalizedEmail !== user.email) {
+        if (user.authProvider === "google") {
+          return res.status(400).json({
+            success: false,
+            message: "The email of a Google Sign-In account cannot be changed here.",
+          });
+        }
+
+        // 400 rather than 401: the session itself is still valid.
+        if (!currentPassword || !(await user.comparePassword(String(currentPassword)))) {
+          return res.status(400).json({
+            success: false,
+            message: "Enter your current password to change your email address.",
+          });
+        }
+
         const existingUser = await User.findOne({
           email: normalizedEmail,
           _id: { $ne: user._id },
@@ -160,17 +179,8 @@ export const updateCurrentUser = async (req, res) => {
           });
         }
 
-        user.email = normalizedEmail;
-
-        /*
-         * IMPORTANT:
-         * If your application requires email verification
-         * after an email change, set:
-         *
-         * user.isEmailVerified = false;
-         *
-         * and generate/send a new verification token.
-         */
+        user.pendingEmail = normalizedEmail;
+        emailChangeToken = user.generateEmailVerificationToken();
       }
     }
 
@@ -188,13 +198,41 @@ export const updateCurrentUser = async (req, res) => {
 
     await user.save();
 
+    if (emailChangeToken) {
+      const template = verificationEmailTemplate({
+        firstName: user.firstName,
+        verificationUrl: `${process.env.API_URL}/auth/verify-email/${emailChangeToken}`,
+      });
+
+      try {
+        await sendEmail({
+          to: user.pendingEmail,
+          subject: template.subject,
+          html: template.html,
+        });
+      } catch (emailError) {
+        console.error("EMAIL_CHANGE_SEND_ERROR:", emailError.message);
+        user.pendingEmail = undefined;
+        user.emailVerificationToken = undefined;
+        user.emailVerificationExpiry = undefined;
+        await user.save();
+        return res.status(502).json({
+          success: false,
+          message:
+            "The confirmation email could not be sent, so your email address was not changed. Other changes were saved.",
+        });
+      }
+    }
+
     /* -----------------------------------------
        RESPONSE
     ----------------------------------------- */
 
     return res.status(200).json({
       success: true,
-      message: "Profile updated successfully.",
+      message: emailChangeToken
+        ? `Profile updated. Open the link sent to ${user.pendingEmail} to confirm your new email address.`
+        : "Profile updated successfully.",
       user: sanitizeUser(user),
     });
   } catch (error) {

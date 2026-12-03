@@ -709,8 +709,18 @@ export const verifyEmail = async (req, res) => {
         "Verification link is invalid or has expired."
       );
     }
-//new line of code
-    if (user.isEmailVerified) {
+    // A pending address means this link confirms an email change.
+    if (user.pendingEmail) {
+      const taken = await User.exists({
+        email: user.pendingEmail,
+        _id: { $ne: user._id },
+      });
+      if (taken) {
+        return sendError(res, 409, "Email address is already in use.");
+      }
+      user.email = user.pendingEmail;
+      user.pendingEmail = undefined;
+    } else if (user.isEmailVerified) {
       return sendSuccess(
         res,
         200,

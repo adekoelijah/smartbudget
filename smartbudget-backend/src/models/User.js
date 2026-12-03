@@ -150,6 +150,13 @@ lastVerificationEmailSent: {
 
 
 
+/* New address awaiting confirmation; `email` changes once it is verified. */
+pendingEmail: {
+    type: String,
+    lowercase: true,
+    trim: true,
+},
+
 emailVerificationToken: {
     type: String,
     select: false,
