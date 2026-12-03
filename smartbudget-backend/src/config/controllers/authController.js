@@ -366,20 +366,26 @@ verificationEmailTemplate({
 });
 
 
-await sendEmail({
-  to: user.email,
-  subject: emailTemplate.subject,
-  html: emailTemplate.html,
-});
+try {
+  await sendEmail({
+    to: user.email,
+    subject: emailTemplate.subject,
+    html: emailTemplate.html,
+  });
+} catch (emailError) {
+  console.error("SIGNUP_EMAIL_ERROR:", emailError.message);
 
+  return sendSuccess(
+    res,
+    201,
+    "Account created, but the verification email could not be sent. Please request a new one."
+  );
+}
 
 return sendSuccess(
   res,
   201,
   "Account created successfully. Please verify your email."
-);
-    return res.redirect(
- `${process.env.FRONTEND_URL}/email-verified`
 );
   
 
@@ -711,19 +717,6 @@ export const verifyEmail = async (req, res) => {
         "Your email address has already been verified."
       );
     }
-    const RESEND_COOLDOWN = 60 * 1000; // 1 minute
-
-if (
-  user.lastVerificationEmailSent &&
-  Date.now() - user.lastVerificationEmailSent.getTime() <
-    RESEND_COOLDOWN
-) {
-  return sendError(
-    res,
-    429,
-    "Please wait before requesting another verification email."
-  );
-}
 
     // Verify account
     user.isEmailVerified = true;
@@ -733,6 +726,11 @@ if (
     await user.save({
       validateBeforeSave: false,
     });
+
+    // The link is opened from an email client: send browsers to the app.
+    if (req.accepts(["json", "html"]) === "html") {
+      return res.redirect(`${process.env.FRONTEND_URL}/email-verified`);
+    }
 
     return sendSuccess(
       res,
@@ -784,11 +782,16 @@ export const resendVerificationEmail = async (req, res) => {
     }
 
     if (user.isEmailVerified) {
-      return sendError(
-        res,
-        409,
-        "This email address has already been verified."
-      );
+      return sendError(res, 409, "This email address has already been verified.");
+    }
+
+    const RESEND_COOLDOWN = 60 * 1000;
+
+    if (
+      user.lastVerificationEmailSent &&
+      Date.now() - user.lastVerificationEmailSent.getTime() < RESEND_COOLDOWN
+    ) {
+      return sendError(res, 429, "Please wait before requesting another verification email.");
     }
 
     // Generate a fresh verification token
@@ -923,12 +926,12 @@ export const forgotPassword = async (req, res) => {
 
   } catch(error){
 
-  console.error("Verification email failed:", error);
+  console.error("FORGOT_PASSWORD_ERROR:", error);
 
   return sendError(
     res,
     500,
-    "Account created but verification email could not be sent. Please request a resend."
+    "Unable to send the password reset email. Please try again later."
   );
   }
 };
