@@ -1,9 +1,10 @@
 // services/savingsChallengeService.js
 
-import { addMoney, subtractMoney } from "../utils/money.js";
+import { addMoney, subtractMoney, toMinor } from "../utils/money.js";
 import mongoose from "mongoose";
 
 import SavingsChallenge from "../models/SavingsChallenge.js";
+import SavingContribution from "../models/SavingContribution.js";
 
 /* =========================================================
    CONSTANTS
@@ -1797,28 +1798,48 @@ export const applyContributionToChallenge =
       );
     }
 
-    const contribution =
-      normalizeAmount(
-        amount,
-        "Contribution amount"
-      );
+  const record = await SavingContribution.findOne({
+    _id: contributionId,
+    user: userId,
+  }).session(session);
 
-    /*
-     * Idempotency protection.
-     *
-     * If this exact contribution has already been applied
-     * to the challenge, return the current challenge rather
-     * than incrementing progress twice.
-     */
-    if (
-      challenge.lastContribution &&
-      String(
-        challenge.lastContribution
-      ) ===
-        String(contributionId)
-    ) {
+  if (!record) {
+    throw new SavingsChallengeServiceError(
+      "Contribution not found",
+      404,
+      "CONTRIBUTION_NOT_FOUND"
+    );
+  }
+
+  // Replaying the same contribution changes nothing.
+  if (record.appliedChallenge) {
+    if (String(record.appliedChallenge) === String(challenge._id)) {
       return challenge;
     }
+    throw new SavingsChallengeServiceError(
+      "Contribution has already been applied to another challenge",
+      409,
+      "CONTRIBUTION_ALREADY_APPLIED"
+    );
+  }
+
+  if (record.status !== "completed") {
+    throw new SavingsChallengeServiceError(
+      "Only completed contributions can be applied",
+      409,
+      "CONTRIBUTION_NOT_COMPLETED"
+    );
+  }
+
+  const contribution = record.amount;
+
+  if (amount != null && toMinor(amount) !== toMinor(contribution)) {
+    throw new SavingsChallengeServiceError(
+      "Amount does not match the contribution",
+      409,
+      "CONTRIBUTION_AMOUNT_MISMATCH"
+    );
+  }
 
     /*
      * Secondary operation-reference protection.
@@ -1936,8 +1957,7 @@ export const applyContributionToChallenge =
       ] = {
         $lte:
           Math.max(
-            target -
-              contribution,
+            subtractMoney(target, contribution),
             0
           ),
       };
@@ -1997,6 +2017,26 @@ export const applyContributionToChallenge =
         "completion.completionPercentage"
       ] =
         newPercentage;
+    }
+
+    // Claim the contribution in the same transaction so it counts only once.
+    const claim = await SavingContribution.updateOne(
+      {
+        _id: contributionId,
+        user: userId,
+        status: "completed",
+        appliedChallenge: null,
+      },
+      { $set: { appliedChallenge: challenge._id } },
+      { session }
+    );
+
+    if (claim.modifiedCount !== 1) {
+      throw new SavingsChallengeServiceError(
+        "Contribution has already been applied",
+        409,
+        "CONTRIBUTION_ALREADY_APPLIED"
+      );
     }
 
     const updated =

@@ -243,6 +243,13 @@ const savingContributionSchema = new Schema(
       immutable: true,
     },
 
+    /* The challenge this contribution was counted towards. */
+    appliedChallenge: {
+      type: Schema.Types.ObjectId,
+      ref: "SavingsChallenge",
+      default: null,
+    },
+
     savingSchedule: {
       type: Schema.Types.ObjectId,
       ref: "SavingSchedule",
