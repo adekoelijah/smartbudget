@@ -10,6 +10,7 @@ import { sendEmail } from "../../services/emailService.js";
 // import { verificationEmailTemplate, } from "../../services/authEmailTemplates.js";
 import { verificationEmailTemplate, passwordResetTemplate,} from "../../services/authEmailTemplates.js";
 import { disconnectUserSockets } from "../../socket/socket.js";
+import sendControllerError from "../../utils/sendControllerError.js";
 import setRefreshCookie from "../../utils/setRefreshCookie.js";
 
 
@@ -385,16 +386,9 @@ return sendSuccess(
   // } catch (error) {
   //   console.error("SIGNUP_ERROR:", error);
   //   return sendError(res, 500, "Signup failed");
-   }catch (error) {
-  console.log("========== SIGNUP ERROR ==========");
-  console.log(error);
-
-  return res.status(500).json({
-    success: false,
-    message: error.message,
-    error,
-  });
-}
+  } catch (error) {
+    return sendControllerError(res, error, "Signup failed", "SIGNUP_ERROR:");
+  }
 };
 
 /* =========================================

@@ -68,9 +68,10 @@ export const getDashboardMetrics = async (req, res) => {
       },
     });
   } catch (err) {
+    console.error("DASHBOARD_METRICS_ERROR:", err);
     res.status(500).json({
       success: false,
-      message: err.message,
+      message: "Failed to load dashboard metrics",
     });
   }
 };

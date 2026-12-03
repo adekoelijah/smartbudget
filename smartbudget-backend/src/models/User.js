@@ -16,7 +16,7 @@ const userSchema = new mongoose.Schema(
     minlength: 2,
     maxlength: 40,
     set: value => value.trim().replace(/\s+/g, " "),
-    match: [ /^[A-Za-z]+$/, "First name can only contain letters",
+    match: [ /^[\p{L}\p{M}][\p{L}\p{M}' .-]*$/u, "First name can only contain letters, spaces, hyphens and apostrophes",
 ],
 },
 
@@ -28,8 +28,8 @@ lastName: {
     maxlength: 40,
     set: value => value.trim().replace(/\s+/g, " "),
     match: [
-  /^[A-Za-z]+$/,
-  "Last name can only contain letters",
+  /^[\p{L}\p{M}][\p{L}\p{M}' .-]*$/u,
+  "Last name can only contain letters, spaces, hyphens and apostrophes",
 ],
 },
 
