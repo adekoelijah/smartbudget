@@ -24,6 +24,24 @@ const PLAN_STATUSES = [
   "expired",
 ];
 
+// Progress, metrics and lifecycle fields are maintained by the server.
+const CREATE_FIELDS = [
+  "name", "description", "planType", "target", "contribution", "period",
+  "flexibility",
+];
+
+const pickPlanFields = (data) => {
+  const picked = Object.fromEntries(
+    CREATE_FIELDS.filter((field) => Object.hasOwn(data, field)).map(
+      (field) => [field, data[field]]
+    )
+  );
+  if (["draft", "active"].includes(data.status)) {
+    picked.status = data.status;
+  }
+  return picked;
+};
+
 const TERMINAL_STATUSES = [
   "completed",
   "cancelled",
@@ -628,11 +646,9 @@ export const createSavingPlan =
     });
 
     const payload = {
-      ...data,
-
-      user: userId,
-
-      goal: goal._id,
+    ...pickPlanFields(data),
+    user: userId,
+    goal: goal._id,
 
       savingAccount:
         account._id,

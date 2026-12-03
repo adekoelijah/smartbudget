@@ -119,7 +119,7 @@ const AutoSaveSchema = new Schema(
 
     savingGoal: {
       type: Schema.Types.ObjectId,
-      ref: "SavingGoal",
+      ref: "SavingsGoal",
       required: [true, "Saving goal is required"],
       immutable: true,
       index: true,
@@ -251,7 +251,6 @@ const AutoSaveSchema = new Schema(
 
     sourceAccount: {
       type: Schema.Types.ObjectId,
-      ref: "BankAccount",
       default: null,
       index: true,
     },

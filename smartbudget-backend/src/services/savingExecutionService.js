@@ -1095,16 +1095,15 @@ export const processSavingExecution = async ({
               status: "active",
 
               /*
-               * Do not allow the cached amount to exceed the
-               * target for normal goal completion.
-               */
+             * Do not allow the cached amount to exceed the
+             * target unless the schedule continues past it.
+             */
+            ...(schedule.goalCompletionAction !== "continue" && {
               currentAmount: {
-                $lt:
-                  Number(
-                    goal.targetAmount
-                  ),
+                $lt: Number(goal.targetAmount),
               },
-            },
+            }),
+          },
             {
               $inc: {
                 currentAmount:

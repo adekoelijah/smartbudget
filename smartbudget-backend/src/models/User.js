@@ -219,6 +219,9 @@ loginCount: {
     default: 0,
 },
 
+    /* Written key by key from an allow-list in notificationController. */
+    notificationSettings: { type: mongoose.Schema.Types.Mixed },
+
     /* PREFERENCES */
     preferences: {
       theme: { type: String, enum: ["light", "dark"], default: "light" },

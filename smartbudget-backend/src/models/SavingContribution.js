@@ -50,7 +50,7 @@ const savingContributionSchema = new Schema(
 
     savingGoal: {
       type: Schema.Types.ObjectId,
-      ref: "SavingGoal",
+      ref: "SavingsGoal",
       required: [true, "Saving goal is required"],
       index: true,
       immutable: true,
@@ -226,7 +226,6 @@ const savingContributionSchema = new Schema(
 
     bankAccountId: {
       type: Schema.Types.ObjectId,
-      ref: "BankAccount",
       default: null,
       index: true,
       immutable: true,

@@ -375,7 +375,7 @@ const savingAccountSchema = new mongoose.Schema(
 
     primaryGoal: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "SavingGoal",
+      ref: "SavingsGoal",
       default: null,
       index: true,
     },
@@ -386,7 +386,7 @@ const savingAccountSchema = new mongoose.Schema(
 
     challenge: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "SavingChallenge",
+      ref: "SavingsChallenge",
       default: null,
       index: true,
     },

@@ -969,6 +969,19 @@ export const setPrimarySavingGoal = async ({
   goalId,
   session = null,
 }) => {
+  // Clearing the old primary goal and setting the new one must both happen.
+  if (!session) {
+    let result;
+    await mongoose.connection.transaction(async (transaction) => {
+      result = await setPrimarySavingGoal({
+        userId,
+        goalId,
+        session: transaction,
+      });
+    });
+    return result;
+  }
+
   const normalizedUserId =
     assertUserId(userId);
 

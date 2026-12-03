@@ -141,146 +141,25 @@ const useDashboardSocket = (userId, handler) => {
     const s = getSocket();
 
 
-    /*
-    ==================================================
-    EVENT HANDLER FACTORY
-    ==================================================
-    */
-
-    const createHandler = (type) => {
-      return (data) => {
-        handlerRef.current?.({
-          type,
-          data,
-        });
-      };
+    // The server sends { type, data } and puts this socket in the user's room.
+    const onDashboardEvent = (event) => {
+      handlerRef.current?.(event);
     };
 
+    const onAnalytics = (data) => {
+      handlerRef.current?.({ type: "analytics:updated", data });
+    };
 
-    /*
-    ==================================================
-    CREATE STABLE LISTENERS
-    ==================================================
-    */
-
-    const transactionCreated =
-      createHandler("transaction:created");
-
-    const transactionUpdated =
-      createHandler("transaction:updated");
-
-    const balanceUpdated =
-      createHandler("balance:updated");
-
-    const analyticsUpdated =
-      createHandler("analytics:updated");
-
-    const notificationNew =
-      createHandler("notification:new");
-
-
-    /*
-    ==================================================
-    REGISTER LISTENERS
-    ==================================================
-    */
-
-    s.on(
-      "transaction:created",
-      transactionCreated
-    );
-
-    s.on(
-      "transaction:updated",
-      transactionUpdated
-    );
-
-    s.on(
-      "balance:updated",
-      balanceUpdated
-    );
-
-    s.on(
-      "analytics:updated",
-      analyticsUpdated
-    );
-
-    s.on(
-      "notification:new",
-      notificationNew
-    );
-
-
-    /*
-    ==================================================
-    CONNECT
-    ==================================================
-    */
+    s.on("dashboard:event", onDashboardEvent);
+    s.on("analyticsUpdated", onAnalytics);
 
     if (!s.connected) {
       s.connect();
     }
 
-
-    /*
-    ==================================================
-    JOIN USER ROOM
-    ==================================================
-    */
-
-    const joinUser = () => {
-      s.emit("join:user", {
-        userId,
-      });
-    };
-
-
-    /*
-    ==================================================
-    JOIN AFTER CONNECTION
-    ==================================================
-    */
-
-    if (s.connected) {
-      joinUser();
-    } else {
-      s.once("connect", joinUser);
-    }
-
-
-    /*
-    ==================================================
-    CLEANUP
-    ==================================================
-    */
-
     return () => {
-      s.off(
-        "transaction:created",
-        transactionCreated
-      );
-
-      s.off(
-        "transaction:updated",
-        transactionUpdated
-      );
-
-      s.off(
-        "balance:updated",
-        balanceUpdated
-      );
-
-      s.off(
-        "analytics:updated",
-        analyticsUpdated
-      );
-
-      s.off(
-        "notification:new",
-        notificationNew
-      );
-
-      s.off("connect", joinUser);
+      s.off("dashboard:event", onDashboardEvent);
+      s.off("analyticsUpdated", onAnalytics);
     };
   }, [userId]);
 };

@@ -69,7 +69,7 @@ const SavingMilestoneSchema = new Schema(
 
     goal: {
       type: Schema.Types.ObjectId,
-      ref: "SavingGoal",
+      ref: "SavingsGoal",
       required: true,
       index: true,
     },
