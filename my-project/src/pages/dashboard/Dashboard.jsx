@@ -476,7 +476,7 @@ const Dashboard = () => {
 
   const handleAnalytics =
     useCallback(() => {
-      navigate("/analytics");
+      navigate("/app/reports");
     }, [navigate]);
 
   /* ==========================================================

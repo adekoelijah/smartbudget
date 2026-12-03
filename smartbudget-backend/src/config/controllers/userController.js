@@ -251,28 +251,9 @@ export const updateCurrentUser = async (req, res) => {
 ========================================= */
 
 export const uploadAvatarController = async (req, res) => {
-  try {
-    if (!req.file) {
-      return res.status(400).json({
-        success: false,
-        message: "No avatar uploaded.",
-      });
-    }
-
-    const avatarUrl = `/uploads/${req.file.filename}`;
-
-    return res.status(200).json({
-      success: true,
-      message: "Avatar uploaded successfully.",
-      url: avatarUrl,
-    });
-  } catch (error) {
-    console.error("UPLOAD_AVATAR_ERROR:", error);
-
-    return res.status(500).json({
-      success: false,
-      message: "Avatar upload failed.",
-    });
-  }
+  // Uploads are kept in memory and nothing stores them yet.
+  return res.status(501).json({
+    success: false,
+    message: "Profile photo upload is not available yet.",
+  });
 };
-

@@ -1,5 +1,18 @@
 import api from "./api";
 
+// The server has no emergency fund API yet: say so instead of "not found".
+const send = async (request) => {
+  try {
+    return await request;
+  } catch (error) {
+    if (error?.response?.status === 404) {
+      error.message = "Emergency fund tools are not available yet.";
+      error.response.data = { ...error.response.data, message: error.message };
+    }
+    throw error;
+  }
+};
+
 const ENDPOINTS = Object.freeze({
   calculate:
     "/savings/emergency-fund/calculate",
@@ -20,10 +33,7 @@ const ENDPOINTS = Object.freeze({
 export const calculateEmergencyFundRequest =
   async (payload) => {
     const response =
-      await api.post(
-        ENDPOINTS.calculate,
-        payload
-      );
+      await send(api.post(ENDPOINTS.calculate, payload));
 
     return response.data;
   };
@@ -34,9 +44,7 @@ export const calculateEmergencyFundRequest =
 export const getEmergencyFundRequest =
   async () => {
     const response =
-      await api.get(
-        ENDPOINTS.summary
-      );
+      await send(api.get(ENDPOINTS.summary));
 
     return response.data;
   };
@@ -47,9 +55,7 @@ export const getEmergencyFundRequest =
 export const getEmergencyFundRecommendationsRequest =
   async () => {
     const response =
-      await api.get(
-        ENDPOINTS.recommendations
-      );
+      await send(api.get(ENDPOINTS.recommendations));
 
     return response.data;
   };

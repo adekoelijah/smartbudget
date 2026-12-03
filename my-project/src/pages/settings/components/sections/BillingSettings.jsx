@@ -170,6 +170,14 @@ payments and invoices securely.
 
 
 
+<p
+  role="status"
+  className="p-4 text-amber-800 text-sm bg-amber-50 border border-amber-200 rounded-2xl"
+>
+  Billing is not available yet. The plan, card and invoices below are
+  sample data, and you have not been charged.
+</p>
+
 {/* SUBSCRIPTION */}
 
 <section
@@ -340,7 +348,7 @@ Next billing date:
 <button
   onClick={handleManageSubscription}
 
-disabled={loading}
+disabled
   className="
     inline-flex justify-center items-center
     px-6 py-3

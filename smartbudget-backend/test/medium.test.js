@@ -66,3 +66,9 @@ test("M-10: there is exactly one primary goal after switching", async () => {
   assert.deepEqual(primary.map((goal) => goal.id), [second.id]);
   assert.equal((await SavingsGoal.findById(first._id)).isPrimary, false);
 });
+
+test("M-08: avatar upload says it is unavailable", async () => {
+  const { token } = await createUser();
+  const reply = await server.request("POST", "/api/users/avatar", { token, body: {} });
+  assert.equal(reply.status, 501);
+});

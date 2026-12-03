@@ -535,9 +535,7 @@ const SavingExecutionSchema = new Schema(
     },
   },
   {
-    timestamps: true,
-
-    versionKey: "__v",
+versionKey: "__v",
 
     strict: true,
 

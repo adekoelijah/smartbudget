@@ -100,28 +100,6 @@ export const createTransaction = async (data) => {
 };
 
 /* ================================
-   CREATE EXPENSE + SYNC BUDGET
-================================ */
-
-export const createExpenseTransaction = async (data) => {
-  try {
-    const transaction = await api.post("/transactions", data);
-
-    if (data.type === "expense") {
-      await api.patch("/budgets/sync", {
-        category: data.category,
-        amount: Number(data.amount),
-      });
-    }
-
-    return extractObject(transaction.data);
-  } catch (error) {
-    console.error("Failed to create expense:", error);
-    throw error;
-  }
-};
-
-/* ================================
    UPDATE TRANSACTION
 ================================ */
 

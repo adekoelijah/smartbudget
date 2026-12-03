@@ -269,7 +269,6 @@ userSchema.pre("save", async function (next) {
   // if (!this.isModified("password") || !this.password) return;
   if (!this.isModified("password") || !this.password) {
     return next();
-    this.passwordChangedAt = Date.now();
 }
 // newly added
 

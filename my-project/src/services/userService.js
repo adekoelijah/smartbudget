@@ -174,7 +174,7 @@ UPDATE USER AVATAR
 */
 
 export const updateUserAvatar = async (formData) => {
-  const response = await api.patch(
+  const response = await api.post(
     "/users/avatar",
     formData,
     {
