@@ -7,8 +7,6 @@ import { initSocket } from "./src/socket/socket.js";
  
 dotenv.config();
 // new lines of code
-console.log("JWT_SECRET exists:", !!process.env.JWT_SECRET);
-console.log("JWT_SECRET value:", process.env.JWT_SECRET ? "Loaded" : "Undefined");
 
 // new lines of code
 

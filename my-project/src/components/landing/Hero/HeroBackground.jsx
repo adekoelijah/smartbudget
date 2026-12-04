@@ -1,6 +1,14 @@
 import { motion, useMotionValue, useSpring } from "framer-motion";
 import { useEffect } from "react";
 
+// Generated once, so particles do not jump when the component re-renders.
+const particles = Array.from({ length: 35 }, () => ({
+  duration: 5 + Math.random() * 5,
+  delay: Math.random() * 5,
+  left: `${Math.random() * 100}%`,
+  top: `${50 + Math.random() * 50}%`,
+}));
+
 const HeroBackground = () => {
 
   // ===============================
@@ -59,9 +67,6 @@ const HeroBackground = () => {
   // PARTICLES
   // ===============================
 
-  const particles = Array.from(
-    { length: 35 }
-  );
 
 
 
@@ -188,7 +193,7 @@ const HeroBackground = () => {
 
 
       {
-        particles.map((_,index)=> (
+        particles.map((particle,index)=> (
 
           <motion.div
 
@@ -218,12 +223,11 @@ const HeroBackground = () => {
             transition={{
 
               duration:
-                5 + Math.random()*5,
+                particle.duration,
 
               repeat:Infinity,
 
-              delay:
-                Math.random()*5,
+              delay: particle.delay,
 
               ease:"linear"
 
@@ -246,11 +250,9 @@ const HeroBackground = () => {
 
             style={{
 
-              left:
-                `${Math.random()*100}%`,
+              left: particle.left,
 
-              top:
-                `${50 + Math.random()*50}%`
+              top: particle.top
 
             }}
 

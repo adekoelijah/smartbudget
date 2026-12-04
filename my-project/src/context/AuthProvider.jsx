@@ -556,6 +556,30 @@ syncToken
 
 /*
 =========================================
+EXTERNAL SIGN IN (OAUTH) AND SESSION END
+=========================================
+*/
+
+const completeLogin = useCallback((newToken) => {
+  storeToken(newToken);
+  setToken(newToken);
+}, []);
+
+// Raised by the API client when the session can no longer be refreshed.
+useEffect(() => {
+  const endSession = () => {
+    removeStoredToken();
+    localStorage.removeItem("user");
+    setToken(null);
+  };
+
+  window.addEventListener("auth:logout", endSession);
+
+  return () => window.removeEventListener("auth:logout", endSession);
+}, []);
+
+/*
+=========================================
 CONTEXT VALUE
 =========================================
 */
@@ -588,10 +612,8 @@ login,
 signup,
 
 
-logout,
-
-
-
+  logout,
+  completeLogin,
 }),
 [
 token,
@@ -600,7 +622,8 @@ initializing,
 error,
 login,
 signup,
-logout
+  logout,
+  completeLogin
 ]);
 
 

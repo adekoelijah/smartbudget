@@ -8,6 +8,9 @@ import savingExecutionRoutes from "./savingExecutionRoutes.js";
 import savingsChallengeRoutes from "./savingsChallengeRoutes.js";
 import savingsInsightRoutes from "./savingsInsightRoutes.js";
 import autoSaveRoutes from "./autoSaveRoutes.js";
+import emergencyFundRoutes from "./emergencyFundRoutes.js";
+
+import { listSavingsActivity } from "../config/controllers/savingsActivityController.js";
 
 import protect  from "../middleware/authMiddleware.js";
 
@@ -175,5 +178,9 @@ router.use(
 /* =========================================================
    EXPORT
 ========================================================= */
+
+router.use("/emergency-fund", emergencyFundRoutes);
+
+router.get("/activity", listSavingsActivity);
 
 export default router;

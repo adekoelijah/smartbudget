@@ -56,12 +56,17 @@ export const sendEmail = async ({
   try {
 
     const response = await resend.emails.send({
-      from,
+      from: from || process.env.EMAIL_FROM,
       to,
       subject,
       html,
     });
 
+
+    // Resend reports failures in the result instead of throwing.
+    if (response?.error) {
+      throw new Error(response.error.message || "Email provider rejected the message");
+    }
 
     return response;
 

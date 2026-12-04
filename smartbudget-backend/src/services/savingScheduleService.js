@@ -7,7 +7,7 @@ import SavingGoal from "../models/SavingsGoal.js";
    CONSTANTS
 ========================================================= */
 
-const ACTIVE_STATUSES = ["active"];
+
 
 const TERMINAL_STATUSES = [
   "completed",
@@ -150,36 +150,25 @@ const verifyGoalOwnership = async (
    NORMALIZATION
 ========================================================= */
 
-const normalizeCreatePayload = (
-  payload = {}
-) => {
-  const data = {
-    ...payload,
-  };
+// Everything else (run dates, counters, ownership) is maintained by the server.
+const CREATE_FIELDS = [
+  "savingGoal", "name", "description", "strategy", "amount", "percentage",
+  "currency", "frequency", "dayOfWeek", "dayOfMonth", "paydayOffset",
+  "interval", "intervalUnit", "executionTime", "timezone", "startDate",
+  "endDate", "isAutomatic", "autoResume", "fundingSource", "bankAccount",
+  "maximumContribution", "minimumBalanceRequired", "goalCompletionAction",
+  "metadata",
+];
 
-  /*
-   * Prevent clients from controlling ownership or
-   * server-maintained fields.
-   */
-  delete data.user;
-  delete data.createdBy;
-  delete data.updatedBy;
-
-  delete data.totalExecutions;
-  delete data.successfulExecutions;
-  delete data.failedExecutions;
-  delete data.skippedExecutions;
-
-  delete data.totalContributed;
-  delete data.consecutiveFailures;
-
-  delete data.lastExecutionAt;
-  delete data.lastExecutionKey;
-
-  delete data.lastFailureAt;
-  delete data.lastFailureCode;
-  delete data.lastFailureReason;
-
+const normalizeCreatePayload = (payload = {}) => {
+  const data = Object.fromEntries(
+    CREATE_FIELDS.filter((field) => Object.hasOwn(payload, field)).map(
+      (field) => [field, payload[field]]
+    )
+  );
+  if (["draft", "active"].includes(payload.status)) {
+    data.status = payload.status;
+  }
   return data;
 };
 

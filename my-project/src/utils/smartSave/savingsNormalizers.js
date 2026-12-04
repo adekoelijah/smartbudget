@@ -2017,6 +2017,7 @@ export const normalizeSavingsChallenge = (
     normalizeMoney(
       firstDefined(
         challenge.targetAmount,
+        challenge.target?.targetAmount,
         challenge.target
       )
     );
@@ -2027,7 +2028,8 @@ export const normalizeSavingsChallenge = (
         challenge.currentAmount,
         challenge.savedAmount,
         challenge.progressAmount,
-        challenge.amountSaved
+        challenge.amountSaved,
+        challenge.progress?.contributedAmount
       )
     );
 
@@ -2114,7 +2116,7 @@ export const normalizeSavingsChallenge = (
       Math.max(
         0,
         toInteger(
-          challenge.currentStreak
+          challenge.currentStreak ?? challenge.streak?.current
         )
       ),
 
@@ -2122,7 +2124,7 @@ export const normalizeSavingsChallenge = (
       Math.max(
         0,
         toInteger(
-          challenge.longestStreak
+          challenge.longestStreak ?? challenge.streak?.longest
         )
       ),
 
@@ -2130,7 +2132,8 @@ export const normalizeSavingsChallenge = (
       Math.max(
         0,
         toInteger(
-          challenge.successfulPeriods
+          challenge.successfulPeriods ??
+            challenge.progress?.successfulPeriods
         )
       ),
 
@@ -2138,7 +2141,7 @@ export const normalizeSavingsChallenge = (
       Math.max(
         0,
         toInteger(
-          challenge.missedPeriods
+          challenge.missedPeriods ?? challenge.streak?.missedPeriods
         )
       ),
 

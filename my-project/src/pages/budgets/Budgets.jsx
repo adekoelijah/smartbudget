@@ -6,24 +6,20 @@ import BudgetModal from "./components/BudgetModal";
 import BudgetHeader from "./components/BudgetHeader";
 import BudgetEmptyState from "./components/BudgetEmptyState";
 
-import { getBudgets, createBudget,deleteBudget } from "../../services/budgetService";
-import { getTransactions } from "../../services/transactionService";
+import { getBudgets, createBudget, updateBudget, deleteBudget } from "../../services/budgetService";
+import { subtractMoney, sumMoney } from "../../utils/money";
+import { enrichBudget } from "./budgetMath";
 
 const Budgets = () => {
   const [budgets, setBudgets] = useState([]);
-  const [transactions, setTransactions] = useState([]);
+  const [formError, setFormError] = useState("");
   const [loading, setLoading] = useState(true);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [search, setSearch] = useState("");
 
-  const [form, setForm] = useState({
-    name: "",
-    limit: "",
-    categoryKey: "food", // 👈 NEW STABLE FIELD
-
-  });
+  const [form, setForm] = useState({ name: "", limit: "" });
 //Handle delete
   const handleDelete = async (id) => {
   try {
@@ -33,35 +29,34 @@ const Budgets = () => {
     console.error("Delete failed:", err);
   }
 };
-//Edit delete
-const handleEdit = (budget) => {
-  setEditing(budget);
-  setForm({
-    name: budget.name,
-    limit: budget.limit,
-    categoryKey: budget.categoryKey,
-  });
-  setModalOpen(true);
-};
+  const closeModal = () => {
+    setModalOpen(false);
+    setEditing(null);
+    setForm({ name: "", limit: "" });
+    setFormError("");
+  };
+
+  const openCreate = () => {
+    closeModal();
+    setModalOpen(true);
+  };
+
+  const handleEdit = (budget) => {
+    setEditing(budget);
+    setForm({ name: budget.name, limit: budget.limit });
+    setFormError("");
+    setModalOpen(true);
+  };
 
   /* ================= STABLE FETCH ================= */
-  const fetchData = useCallback(async () => {
-    try {
-      setLoading(true);
-
-      const [budgetData, transactionData] = await Promise.all([
-        getBudgets(),
-        getTransactions(),
-      ]);
-
-      setBudgets(budgetData);
-      setTransactions(transactionData);
-    } catch (err) {
-      console.error("Fetch error:", err);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const fetchData = useCallback(
+    () =>
+      getBudgets()
+        .then(setBudgets)
+        .catch((err) => console.error("Fetch error:", err))
+        .finally(() => setLoading(false)),
+    []
+  );
 
   /* ================= INITIAL LOAD ================= */
   useEffect(() => {
@@ -71,6 +66,7 @@ const handleEdit = (budget) => {
   /* ================= REAL-TIME SYNC ================= */
   useEffect(() => {
     const handleSync = () => {
+      setLoading(true);
       fetchData();
     };
 
@@ -81,90 +77,33 @@ const handleEdit = (budget) => {
     };
   }, [fetchData]);
 
-  /* ================= CREATE BUDGET ================= */
-  const handleCreateBudget = async () => {
-  try {
-    if (!form.name || !form.limit) return;
+  const handleSubmitBudget = async () => {
+    try {
+      if (!form.name || !form.limit) return;
+      setFormError("");
 
-    const newBudget = await createBudget({
-      name: form.name.trim(),
-      limit: Number(form.limit),
-      categoryKey: form.categoryKey, // 👈 IMPORTANT
-    });
+      const payload = { name: form.name.trim(), limit: Number(form.limit) };
 
-    setBudgets((prev) => [newBudget, ...prev]);
+      if (editing) {
+        const saved = await updateBudget(editing._id, payload);
+        setBudgets((prev) => prev.map((b) => (b._id === saved._id ? saved : b)));
+      } else {
+        const created = await createBudget(payload);
+        setBudgets((prev) => [created, ...prev]);
+      }
 
-    setForm({
-      name: "",
-      limit: "",
-      categoryKey: "food",
-    });
+      closeModal();
+    } catch (err) {
+      console.error("Save budget error:", err);
+      setFormError(err?.response?.data?.message || "Could not save the budget. Please try again.");
+    }
+  };
 
-    setModalOpen(false);
-  } catch (err) {
-    console.error("Create budget error:", err);
-  }
-};
-  /* ================= LIVE CALCULATION ENGINE ================= */
-  // const enrichedBudgets = useMemo(() => {
-  //   return budgets.map((budget) => {
-  //     const spent = transactions
-  //       .filter(
-  //         (t) =>
-  //           t.type === "expense" &&
-  //           t.category?.toLowerCase() === budget.name?.toLowerCase()
-  //       )
-  //       .reduce((sum, t) => sum + Number(t.amount || 0), 0);
-
-  //     const limit = Number(budget.limit || 0);
-  //     const remaining = limit - spent;
-  //     const percent = limit > 0 ? (spent / limit) * 100 : 0;
-
-  //     let status = "safe";
-  //     if (percent >= 90) status = "critical";
-  //     else if (percent >= 70) status = "warning";
-
-  //     return {
-  //       ...budget,
-  //       spent,
-  //       remaining,
-  //       percent,
-  //       status,
-  //     };
-  //   });
-  // }, [budgets, transactions]);
-
-  const enrichedBudgets = useMemo(() => {
-  const safeBudgets = Array.isArray(budgets) ? budgets : [];
-
-  return safeBudgets.map((budget) => {
-    const spent = transactions
-      .filter(
-        (t) =>
-          t.type === "expense" &&
-          t.category?.toLowerCase() === budget.name?.toLowerCase()
-      )
-      .reduce((sum, t) => sum + Number(t.amount || 0), 0);
-
-    const limit = Number(budget.limit || 0);
-    const remaining = limit - spent;
-    const percent = limit > 0 ? (spent / limit) * 100 : 0;
-
-    let status = "safe";
-
-    if (percent >= 90) status = "critical";
-    else if (percent >= 70) status = "warning";
-
-    return {
-      ...budget,
-      spent,
-      remaining,
-      percent,
-      status,
-    };
-  });
-
-}, [budgets, transactions]);
+  /* ================= SPENDING (calculated by the server) ================= */
+  const enrichedBudgets = useMemo(
+    () => (Array.isArray(budgets) ? budgets : []).map(enrichBudget),
+    [budgets]
+  );
 
   /* ================= FILTER ================= */
   const filteredBudgets = useMemo(() => {
@@ -175,17 +114,9 @@ const handleEdit = (budget) => {
 
   /* ================= TOTALS ================= */
   const totals = useMemo(() => {
-    const totalSpent = enrichedBudgets.reduce(
-      (sum, b) => sum + b.spent,
-      0
-    );
-
-    const totalLimit = enrichedBudgets.reduce(
-      (sum, b) => sum + Number(b.limit || 0),
-      0
-    );
-
-    const remaining = totalLimit - totalSpent;
+    const totalSpent = sumMoney(enrichedBudgets, (b) => b.spent);
+    const totalLimit = sumMoney(enrichedBudgets, (b) => b.limit);
+    const remaining = subtractMoney(totalLimit, totalSpent);
     const usage = totalLimit > 0 ? (totalSpent / totalLimit) * 100 : 0;
 
     return { totalSpent, totalLimit, remaining, usage };
@@ -198,7 +129,7 @@ const handleEdit = (budget) => {
       <BudgetHeader
         search={search}
         setSearch={setSearch}
-        onCreateClick={() => setModalOpen(true)}
+        onCreateClick={openCreate}
         totalBudgets={budgets.length}
         totalSpent={totals.totalSpent}
       />
@@ -242,7 +173,7 @@ const handleEdit = (budget) => {
           Loading budgets...
         </div>
       ) : filteredBudgets.length === 0 ? (
-        <BudgetEmptyState onCreateClick={() => setModalOpen(true)} />
+        <BudgetEmptyState onCreateClick={openCreate} />
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
           {filteredBudgets.map((budget) => (
@@ -261,8 +192,9 @@ const handleEdit = (budget) => {
         <BudgetModal
           form={form}
           setForm={setForm}
-          onSubmit={handleCreateBudget}
-          onClose={() => setModalOpen(false)}
+          onSubmit={handleSubmitBudget}
+          onClose={closeModal}
+          error={formError}
           editing={editing}
         />
       )}

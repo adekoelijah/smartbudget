@@ -1,5 +1,6 @@
 // services/savingPlanService.js
 
+import { addMoney, roundMoney, subtractMoney } from "../utils/money.js";
 import mongoose from "mongoose";
 
 import SavingPlan from "../models/SavingPlan.js";
@@ -22,6 +23,24 @@ const PLAN_STATUSES = [
   "cancelled",
   "expired",
 ];
+
+// Progress, metrics and lifecycle fields are maintained by the server.
+const CREATE_FIELDS = [
+  "name", "description", "planType", "target", "contribution", "period",
+  "flexibility",
+];
+
+const pickPlanFields = (data) => {
+  const picked = Object.fromEntries(
+    CREATE_FIELDS.filter((field) => Object.hasOwn(data, field)).map(
+      (field) => [field, data[field]]
+    )
+  );
+  if (["draft", "active"].includes(data.status)) {
+    picked.status = data.status;
+  }
+  return picked;
+};
 
 const TERMINAL_STATUSES = [
   "completed",
@@ -122,15 +141,7 @@ const normalizeId = (value) => {
     : new mongoose.Types.ObjectId(value);
 };
 
-const assertTransaction = (session) => {
-  if (!session) {
-    throw new SavingPlanServiceError(
-      "Database transaction session is required",
-      500,
-      "TRANSACTION_REQUIRED"
-    );
-  }
-};
+
 
 const normalizePagination = ({
   page = 1,
@@ -199,33 +210,7 @@ const normalizePositiveNumber = (
   return number;
 };
 
-const normalizeOptionalNumber = (
-  value,
-  fieldName,
-  minimum = 0
-) => {
-  if (
-    value === null ||
-    value === undefined
-  ) {
-    return null;
-  }
 
-  const number = Number(value);
-
-  if (
-    !Number.isFinite(number) ||
-    number < minimum
-  ) {
-    throw new SavingPlanServiceError(
-      `${fieldName} is invalid`,
-      400,
-      "INVALID_NUMBER"
-    );
-  }
-
-  return number;
-};
 
 /* =========================================================
    OWNERSHIP
@@ -627,11 +612,9 @@ export const createSavingPlan =
     });
 
     const payload = {
-      ...data,
-
-      user: userId,
-
-      goal: goal._id,
+    ...pickPlanFields(data),
+    user: userId,
+    goal: goal._id,
 
       savingAccount:
         account._id,
@@ -1376,9 +1359,7 @@ export const refreshSavingPlanProgress =
 
     const contributed =
       Math.max(
-        Number(
-          snapshot.contributedAmount || 0
-        ),
+        roundMoney(snapshot.contributedAmount),
         0
       );
 
@@ -1387,8 +1368,7 @@ export const refreshSavingPlanProgress =
 
     plan.progress.remainingAmount =
       Math.max(
-        target - contributed,
-        0
+        subtractMoney(target, contributed), 0
       );
 
     plan.progress.percentage =
@@ -1794,8 +1774,7 @@ export const getSavingPlanStatistics =
         contributions.completed +=
           item.count;
 
-        contributions.totalAmount +=
-          Number(item.amount || 0);
+        contributions.totalAmount = addMoney(contributions.totalAmount, item.amount);
       }
 
       if (

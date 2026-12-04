@@ -9,6 +9,8 @@ import validatePassword from "../../utils/passwordValidator.js";
 import { sendEmail } from "../../services/emailService.js";
 // import { verificationEmailTemplate, } from "../../services/authEmailTemplates.js";
 import { verificationEmailTemplate, passwordResetTemplate,} from "../../services/authEmailTemplates.js";
+import { disconnectUserSockets } from "../../socket/socket.js";
+import sendControllerError from "../../utils/sendControllerError.js";
 import setRefreshCookie from "../../utils/setRefreshCookie.js";
 
 
@@ -25,8 +27,7 @@ const client = new OAuth2Client(
 /* =========================================
    RESPONSE HELPERS (CONSISTENT API)
 ========================================= */
-const SESSION_DURATION =
-  30 * 24 * 60 * 60 * 1000;
+
 
 const hashToken = (token)=>{
 
@@ -81,6 +82,18 @@ const createSession = async ({
 };
 
 
+const revokedSession = (reason) => ({
+  isActive: false,
+  isRevoked: true,
+  revokedAt: new Date(),
+  revokedReason: reason,
+});
+
+const revokeAllSessions = async (userId, reason) => {
+  await Session.updateMany({ user: userId, isRevoked: false }, revokedSession(reason));
+  disconnectUserSockets(userId);
+};
+
 const sendSuccess = (
   res,
   status,
@@ -125,11 +138,24 @@ const sanitizeUser = (user) => ({
 /* =========================================
    GOOGLE AUTH REDIRECT
 ========================================= */
+const OAUTH_STATE_COOKIE = "oauth_state";
+
+const oauthStateOptions = () => ({
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "lax",
+  path: "/api/auth/google",
+});
+
 export const googleAuth = (req, res) => {
+  // Ties the callback to the browser that started the sign-in.
+  const state = crypto.randomBytes(16).toString("hex");
+  res.cookie(OAUTH_STATE_COOKIE, state, { ...oauthStateOptions(), maxAge: 10 * 60 * 1000 });
 
   const params = new URLSearchParams({
     client_id: process.env.GOOGLE_CLIENT_ID,
     redirect_uri: process.env.GOOGLE_REDIRECT_URI,
+    state,
     response_type: "code",
     scope: "openid profile email",
     access_type: "offline",
@@ -141,9 +167,7 @@ export const googleAuth = (req, res) => {
     `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
 
 
-  console.log("GOOGLE AUTH URL:");
-  console.log(url);
-
+  
 
   return res.redirect(url);
 };
@@ -156,12 +180,16 @@ export const googleAuth = (req, res) => {
 ========================================= */
 export const googleCallback = async (req, res) => {
 
-  console.log("🔥 GOOGLE CALLBACK HIT");
-  console.log("QUERY:", req.query);
-
+  
   try {
 
-    const { code } = req.query;
+    const { code, state } = req.query;
+    const expectedState = req.cookies?.[OAUTH_STATE_COOKIE];
+    res.clearCookie(OAUTH_STATE_COOKIE, oauthStateOptions());
+
+    if (!state || state !== expectedState) {
+      return sendError(res, 400, "Google sign-in expired. Please try again.");
+    }
 
 
     if (!code) {
@@ -173,21 +201,15 @@ export const googleCallback = async (req, res) => {
     }
 
 
-    console.log(
-      "REDIRECT URI USED:",
-      process.env.GOOGLE_REDIRECT_URI
-    );
-
+    
 
     const { tokens } = await client.getToken({
   code,
-  redirect_uri:
-    "https://nexatech-smartbudget-backend.vercel.app/api/auth/google/callback",
+  redirect_uri: process.env.GOOGLE_REDIRECT_URI,
 });
 
 
-    console.log("GOOGLE TOKENS RECEIVED");
-
+    
 
     if (!tokens.id_token) {
       throw new Error(
@@ -205,7 +227,7 @@ export const googleCallback = async (req, res) => {
     const payload = ticket.getPayload();
 
 
-    if (!payload?.email) {
+    if (!payload?.email || payload.email_verified !== true) {
       return sendError(
         res,
         401,
@@ -215,7 +237,7 @@ export const googleCallback = async (req, res) => {
 
 
     let user = await User.findOne({
-      email: payload.email,
+      email: payload.email.toLowerCase(),
     });
 
 
@@ -235,8 +257,14 @@ export const googleCallback = async (req, res) => {
 
 } else {
 
-  user.authProvider = "google";
-  user.avatar = payload.picture;
+  // An unverified password account could have been registered by someone
+  // else with this address, so its password is discarded. A verified one
+  // keeps its password and simply gains Google sign-in.
+  if (user.authProvider === "local" && !user.isEmailVerified) {
+    user.authProvider = "google";
+    user.password = undefined;
+  }
+  user.avatar = user.avatar || payload.picture;
   user.isEmailVerified = true;
   user.lastLogin = new Date();
 
@@ -269,7 +297,8 @@ const token = generateToken(
 
 
     return res.redirect(
-      `${process.env.FRONTEND_URL}/auth/success?token=${token}`
+      // A fragment is never sent to servers or in Referer headers.
+      `${process.env.FRONTEND_URL}/auth/success#token=${token}`
     );
 
 
@@ -352,41 +381,44 @@ verificationEmailTemplate({
 });
 
 
-await sendEmail({
-  to: user.email,
-  subject: emailTemplate.subject,
-  html: emailTemplate.html,
-});
+try {
+  await sendEmail({
+    to: user.email,
+    subject: emailTemplate.subject,
+    html: emailTemplate.html,
+  });
+} catch (emailError) {
+  console.error("SIGNUP_EMAIL_ERROR:", emailError.message);
 
+  return sendSuccess(
+    res,
+    201,
+    "Account created, but the verification email could not be sent. Please request a new one."
+  );
+}
 
 return sendSuccess(
   res,
   201,
   "Account created successfully. Please verify your email."
 );
-    return res.redirect(
- `${process.env.FRONTEND_URL}/email-verified`
-);
   
 
   // } catch (error) {
   //   console.error("SIGNUP_ERROR:", error);
   //   return sendError(res, 500, "Signup failed");
-   }catch (error) {
-  console.log("========== SIGNUP ERROR ==========");
-  console.log(error);
-
-  return res.status(500).json({
-    success: false,
-    message: error.message,
-    error,
-  });
-}
+  } catch (error) {
+    return sendControllerError(res, error, "Signup failed", "SIGNUP_ERROR:");
+  }
 };
 
 /* =========================================
    LOGIN
 ========================================= */
+// One reply for every failed sign-in, so accounts cannot be probed.
+const INVALID_LOGIN =
+  "Invalid credentials. If you signed up with Google, use Continue with Google.";
+
 export const login = async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -402,55 +434,24 @@ export const login = async (req, res) => {
     }).select("+password");
 
     if (!user) {
-      return sendError(res, 401, "Invalid credentials");
+      return sendError(res, 401, INVALID_LOGIN);
     }
 
-    //new line is added here
     if (user.isLocked()) {
-    return sendError(
-        res,
-        423,
-        "Account temporarily locked. Please try again later."
-    );
-}
-
-//ended here
-
-    // if (user.authProvider === "google") {
-    //   return sendError(res, 400, "Use Google login instead");
-    // }
-    if (user.authProvider === "google") {
-  return sendError(
-    res,
-    400,
-    "This account uses Google Sign-In. Please continue with Google."
-  );
-}
-    
-
-
-    if (!user.password) {
-      return sendError(res, 500, "Account password not set");
+      return sendError(res, 423, "Account temporarily locked. Please try again later.");
     }
 
-    const isMatch = await user.comparePassword(password);
-    if (!user.isEmailVerified) {return sendError(res, 403, "Please verify your email before signing in.");
-
-}
-
-    // if (!isMatch) {
-    //   return sendError(res, 401, "Invalid credentials");
-    // }
+    // Nothing about the account is revealed until the password is proven.
+    const isMatch = Boolean(user.password) && (await user.comparePassword(password));
     if (!isMatch) {
+      if (user.password) await user.incLoginAttempts();
+      return sendError(res, 401, INVALID_LOGIN);
+    }
 
-    await user.incLoginAttempts();
+    if (!user.isEmailVerified) {
+      return sendError(res, 403, "Please verify your email before signing in.");
+    }
 
-    return sendError(
-        res,
-        401,
-        "Invalid credentials"
-    );
-}
 await user.resetLoginAttempts();
 
     // await user.updateOne({ lastLogin: new Date() });
@@ -573,21 +574,18 @@ try {
 const refreshToken =
 req.cookies.refreshToken;
 
+const targets = [{ _id: req.session._id }];
 
-if(refreshToken){
-await Session.findOneAndUpdate(
-{
-refreshTokenHash: hashToken(refreshToken),
-user:req.user.id,
-},
-{
-revoked:true,
-isActive:false,
+if (refreshToken) {
+  targets.push({ refreshTokenHash: hashToken(refreshToken) });
 }
+
+await Session.updateMany(
+  { user: req.user._id, $or: targets },
+  revokedSession("User logout")
 );
 
-}
-
+disconnectUserSockets(req.user._id);
 
 res.clearCookie(
 "refreshToken",
@@ -633,6 +631,9 @@ res,
 export const changePassword = async (req, res) => {
   try {
     const { currentPassword, newPassword } = req.body;
+    if (!currentPassword || !newPassword) {
+      return sendError(res, 400, "Current password and new password are required");
+    }
     const passwordCheck = validatePassword(newPassword);
 
 if (!passwordCheck.isValid) {
@@ -656,15 +657,8 @@ if (!passwordCheck.isValid) {
     }
 
     user.password = newPassword;
-   await Session.updateMany(
-{
-user:user._id,
-},
-{
-revoked:true,
-}
-);
     await user.save();
+    await revokeAllSessions(user._id, "Password changed");
 
     return sendSuccess(res, 200, "Password updated successfully");
 
@@ -703,27 +697,24 @@ export const verifyEmail = async (req, res) => {
         "Verification link is invalid or has expired."
       );
     }
-//new line of code
-    if (user.isEmailVerified) {
+    // A pending address means this link confirms an email change.
+    if (user.pendingEmail) {
+      const taken = await User.exists({
+        email: user.pendingEmail,
+        _id: { $ne: user._id },
+      });
+      if (taken) {
+        return sendError(res, 409, "Email address is already in use.");
+      }
+      user.email = user.pendingEmail;
+      user.pendingEmail = undefined;
+    } else if (user.isEmailVerified) {
       return sendSuccess(
         res,
         200,
         "Your email address has already been verified."
       );
     }
-    const RESEND_COOLDOWN = 60 * 1000; // 1 minute
-
-if (
-  user.lastVerificationEmailSent &&
-  Date.now() - user.lastVerificationEmailSent.getTime() <
-    RESEND_COOLDOWN
-) {
-  return sendError(
-    res,
-    429,
-    "Please wait before requesting another verification email."
-  );
-}
 
     // Verify account
     user.isEmailVerified = true;
@@ -733,6 +724,11 @@ if (
     await user.save({
       validateBeforeSave: false,
     });
+
+    // The link is opened from an email client: send browsers to the app.
+    if (req.accepts(["json", "html"]) === "html") {
+      return res.redirect(`${process.env.FRONTEND_URL}/email-verified`);
+    }
 
     return sendSuccess(
       res,
@@ -784,11 +780,16 @@ export const resendVerificationEmail = async (req, res) => {
     }
 
     if (user.isEmailVerified) {
-      return sendError(
-        res,
-        409,
-        "This email address has already been verified."
-      );
+      return sendError(res, 409, "This email address has already been verified.");
+    }
+
+    const RESEND_COOLDOWN = 60 * 1000;
+
+    if (
+      user.lastVerificationEmailSent &&
+      Date.now() - user.lastVerificationEmailSent.getTime() < RESEND_COOLDOWN
+    ) {
+      return sendError(res, 429, "Please wait before requesting another verification email.");
     }
 
     // Generate a fresh verification token
@@ -879,10 +880,10 @@ export const forgotPassword = async (req, res) => {
 
 
     if (user.authProvider === "google") {
-      return sendError(
+      return sendSuccess(
         res,
-        400,
-        "Google accounts cannot reset passwords here."
+        200,
+        "If an account exists, a password reset email has been sent."
       );
     }
 
@@ -923,12 +924,12 @@ export const forgotPassword = async (req, res) => {
 
   } catch(error){
 
-  console.error("Verification email failed:", error);
+  console.error("FORGOT_PASSWORD_ERROR:", error);
 
   return sendError(
     res,
     500,
-    "Account created but verification email could not be sent. Please request a resend."
+    "Unable to send the password reset email. Please try again later."
   );
   }
 };
@@ -1001,17 +1002,8 @@ export const resetPassword = async (req, res) => {
 
     user.passwordChangedAt = new Date();
 
-    await Session.updateMany(
-{
-user:user._id,
-},
-{
-revoked:true,
-}
-);
-
-
     await user.save();
+    await revokeAllSessions(user._id, "Password reset");
 
 
     return sendSuccess(
@@ -1076,8 +1068,8 @@ user: decoded.id,
 
 refreshTokenHash:
 hashToken(refreshToken),
-
-revoked:false,
+isActive:true,
+isRevoked:false,
 
 });
 
@@ -1099,7 +1091,8 @@ if(
 session.expiresAt < Date.now()
 ){
 
-session.revoked=true;
+session.isActive = false;
+session.isRevoked = true;
 
 await session.save();
 

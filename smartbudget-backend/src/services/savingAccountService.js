@@ -1,3 +1,4 @@
+import { addMoney, roundMoney, subtractMoney } from "../utils/money.js";
 import mongoose from "mongoose";
 
 import SavingAccount from "../models/SavingAccount.js"; 
@@ -73,22 +74,7 @@ const assertPositiveAmount = (amount, fieldName = "Amount") => {
   return value;
 };
 
-const assertNonNegativeAmount = (
-  amount,
-  fieldName = "Amount"
-) => {
-  const value = Number(amount);
 
-  if (!Number.isFinite(value) || value < 0) {
-    throw new ServiceError(
-      `${fieldName} cannot be negative`,
-      400,
-      "INVALID_AMOUNT"
-    );
-  }
-
-  return value;
-};
 
 const normalizePage = (page) => {
   const value = Number(page);
@@ -1196,8 +1182,7 @@ export const creditSavingAccount =
         Number(account.balance || 0);
 
       const newBalance =
-        previousBalance +
-        creditAmount;
+        addMoney(previousBalance, creditAmount);
 
       account.balance = newBalance;
 
@@ -1205,18 +1190,14 @@ export const creditSavingAccount =
         "availableBalance" in account
       ) {
         account.availableBalance =
-          Number(
-            account.availableBalance || 0
-          ) + creditAmount;
+          addMoney(account.availableBalance, creditAmount);
       }
 
       if (
         "totalContributed" in account
       ) {
         account.totalContributed =
-          Number(
-            account.totalContributed || 0
-          ) + creditAmount;
+          addMoney(account.totalContributed, creditAmount);
       }
 
       account.lastTransactionAt =
@@ -1338,8 +1319,7 @@ export const debitSavingAccount =
       }
 
       const newBalance =
-        currentBalance -
-        debitAmount;
+        subtractMoney(currentBalance, debitAmount);
 
       account.balance =
         Math.max(newBalance, 0);
@@ -1349,8 +1329,7 @@ export const debitSavingAccount =
       ) {
         account.availableBalance =
           Math.max(
-            availableBalance -
-              debitAmount,
+            subtractMoney(availableBalance, debitAmount),
             0
           );
       }
@@ -1359,9 +1338,7 @@ export const debitSavingAccount =
         "totalWithdrawn" in account
       ) {
         account.totalWithdrawn =
-          Number(
-            account.totalWithdrawn || 0
-          ) + debitAmount;
+          addMoney(account.totalWithdrawn, debitAmount);
       }
 
       account.lastTransactionAt =
@@ -1633,14 +1610,13 @@ export const reconcileSavingAccount =
         await aggregation;
 
       const ledgerBalance =
-        Number(ledger?.total || 0);
+        roundMoney(ledger?.total);
 
       const accountBalance =
         Number(account.balance || 0);
 
       const difference =
-        ledgerBalance -
-        accountBalance;
+        subtractMoney(ledgerBalance, accountBalance);
 
       return {
         accountId: account._id,

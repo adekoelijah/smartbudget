@@ -1,61 +1,8 @@
 import api from "./api";
 
-const ENDPOINTS = Object.freeze({
-  calculate:
-    "/savings/emergency-fund/calculate",
+const PATH = "/savings/emergency-fund";
 
-  summary:
-    "/savings/emergency-fund",
+// Both resolve to { plan, snapshot, updatedAt }, or null before a plan is saved.
+export const getEmergencyFund = async () => (await api.get(PATH)).data.data;
 
-  recommendations:
-    "/savings/emergency-fund/recommendations",
-});
-
-/**
- * Calculate emergency-fund projection.
- *
- * The API is responsible for validating and calculating
- * the financial result.
- */
-export const calculateEmergencyFundRequest =
-  async (payload) => {
-    const response =
-      await api.post(
-        ENDPOINTS.calculate,
-        payload
-      );
-
-    return response.data;
-  };
-
-/**
- * Get persisted emergency-fund summary.
- */
-export const getEmergencyFundRequest =
-  async () => {
-    const response =
-      await api.get(
-        ENDPOINTS.summary
-      );
-
-    return response.data;
-  };
-
-/**
- * Get emergency-fund recommendations.
- */
-export const getEmergencyFundRecommendationsRequest =
-  async () => {
-    const response =
-      await api.get(
-        ENDPOINTS.recommendations
-      );
-
-    return response.data;
-  };
-
-export default {
-  calculateEmergencyFundRequest,
-  getEmergencyFundRequest,
-  getEmergencyFundRecommendationsRequest,
-};
+export const saveEmergencyFund = async (plan) => (await api.put(PATH, plan)).data.data;

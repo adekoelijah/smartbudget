@@ -1,5 +1,8 @@
 //import Transaction from "../models/transaction.js";
 import Transaction from "../../models/Transaction.js";
+import { getUserTimezone } from "../../services/budgetSpendingService.js";
+import { subtractMoney, sumMoney } from "../../utils/money.js";
+import { monthKey, previousMonthKey } from "../../utils/period.js";
 import mongoose from "mongoose";
 
 
@@ -19,30 +22,31 @@ export const getDashboardMetrics = async (req, res) => {
     const incomeTx = transactions.filter(t => t.type === "income");
     const expenseTx = transactions.filter(t => t.type === "expense");
 
-    const income = incomeTx.reduce((sum, t) => sum + t.amount, 0);
-    const expenses = expenseTx.reduce((sum, t) => sum + t.amount, 0);
-    const balance = income - expenses;
+    const income = sumMoney(incomeTx, (t) => t.amount);
+    const expenses = sumMoney(expenseTx, (t) => t.amount);
+    const balance = subtractMoney(income, expenses);
 
     const transactionCount = transactions.length;
 
-    // 📈 Growth (month-over-month)
-    const now = new Date();
-    const currentMonth = now.getMonth();
+    // month-over-month income growth, in the user's calendar
+    const timezone = await getUserTimezone(userId);
+    const currentMonth = monthKey(new Date(), timezone);
+    const lastMonth = previousMonthKey(currentMonth);
 
-    const thisMonthIncome = incomeTx
-      .filter(t => new Date(t.date).getMonth() === currentMonth)
-      .reduce((sum, t) => sum + t.amount, 0);
+    const incomeIn = (key) =>
+      sumMoney(
+        incomeTx.filter((t) => monthKey(t.date, timezone) === key),
+        (t) => t.amount
+      );
 
-    const lastMonthIncome = incomeTx
-      .filter(t => new Date(t.date).getMonth() === currentMonth - 1)
-      .reduce((sum, t) => sum + t.amount, 0);
+    const thisMonthIncome = incomeIn(currentMonth);
+    const lastMonthIncome = incomeIn(lastMonth);
 
     const growth =
       lastMonthIncome === 0
-        ? 100
+        ? (thisMonthIncome > 0 ? 100 : 0)
         : ((thisMonthIncome - lastMonthIncome) / lastMonthIncome) * 100;
 
-    // 📊 Spending rate
     const spendingRate =
       income === 0 ? 0 : (expenses / income) * 100;
 
@@ -68,9 +72,10 @@ export const getDashboardMetrics = async (req, res) => {
       },
     });
   } catch (err) {
+    console.error("DASHBOARD_METRICS_ERROR:", err);
     res.status(500).json({
       success: false,
-      message: err.message,
+      message: "Failed to load dashboard metrics",
     });
   }
 };

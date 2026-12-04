@@ -1,6 +1,7 @@
 
 import Transaction from "../../models/Transaction.js";
-import Budget from "../../models/Budget.js";
+import sendControllerError from "../../utils/sendControllerError.js";
+import { recalculateBudgets } from "../../services/budgetSpendingService.js";
 import { getIO } from "../../socket/socket.js";
 import { buildAnalytics } from "../../services/analyticsService.js";
 import {
@@ -11,45 +12,6 @@ import {
    BUDGET SYNC
 ================================= */
 
-const updateBudgetTotals = async (userId) => {
-  const budgets = await Budget.find({
-    user: userId,
-  });
-
-  const totals = await Transaction.aggregate([
-    {
-      $match: {
-        user: userId,
-        type: "expense",
-      },
-    },
-    {
-      $group: {
-        _id: "$category",
-        total: {
-          $sum: "$amount",
-        },
-      },
-    },
-  ]);
-
-  const spentMap = totals.reduce(
-    (acc, item) => {
-      acc[item._id] = item.total;
-      return acc;
-    },
-    {}
-  );
-
-  await Promise.all(
-    budgets.map((budget) => {
-      budget.spent =
-        spentMap[budget.category] || 0;
-
-      return budget.save();
-    })
-  );
-};
 
 /* ===============================
    SOCKET EMITTER
@@ -82,6 +44,26 @@ const emitDashboardUpdates = async (
 };
 
 /* ===============================
+   FOLLOW-UP WORK AFTER A WRITE
+================================= */
+
+// The transaction is already saved by the time this runs, so a failure here
+// must not turn the request into an error: clients would retry and duplicate it.
+const runAfterWrite = async (userId, transaction, actionType) => {
+  try {
+    await recalculateBudgets(userId);
+  } catch (error) {
+    console.error("BUDGET_RECALCULATION_ERROR:", error);
+  }
+
+  try {
+    await emitDashboardUpdates(userId, transaction, actionType);
+  } catch (error) {
+    console.error("DASHBOARD_EMIT_ERROR:", error.message);
+  }
+};
+
+/* ===============================
    GET ALL TRANSACTIONS
 ================================= */
 
@@ -99,14 +81,7 @@ export const getTransactions = async (
 
     return res.json(transactions);
   } catch (err) {
-    console.error(
-      "GET_TRANSACTIONS_ERROR:",
-      err
-    );
-
-    return res.status(500).json({
-      message: err.message,
-    });
+    return sendControllerError(res, err, "Failed to load transactions", "GET_TRANSACTIONS_ERROR:");
   }
 };
 
@@ -125,6 +100,7 @@ export const createTransaction = async (
       category,
       type,
       date,
+      note,
     } = req.body;
 
     /* ===============================
@@ -139,15 +115,9 @@ export const createTransaction = async (
         category,
         type,
         date,
+        note,
       });
 
-    /* ===============================
-       SYNC BUDGETS
-    ================================= */
-
-    await updateBudgetTotals(
-      req.user._id
-    );
 
     /* ===============================
        CREATE NOTIFICATION
@@ -205,15 +175,7 @@ export const createTransaction = async (
       );
     }
 
-    /* ===============================
-       EMIT DASHBOARD UPDATES
-    ================================= */
-
-    await emitDashboardUpdates(
-      req.user._id,
-      transaction,
-      "transaction:created"
-    );
+    await runAfterWrite(req.user._id, transaction, "transaction:created");
 
     /* ===============================
        RESPONSE
@@ -223,16 +185,11 @@ export const createTransaction = async (
       transaction
     );
   } catch (err) {
-    console.error(
-      "CREATE_TRANSACTION_ERROR:",
-      err
-    );
-
-    return res.status(500).json({
-      message: err.message,
-    });
+    return sendControllerError(res, err, "Failed to create transaction", "CREATE_TRANSACTION_ERROR:");
   }
 };
+
+const EDITABLE_FIELDS = ["title", "amount", "category", "type", "date", "note"];
 
 /* ===============================
    UPDATE TRANSACTION
@@ -255,41 +212,20 @@ export const updateTransaction = async (
       });
     }
 
-    Object.assign(
-      transaction,
-      req.body
-    );
+    // Allow-list: ownership and server-managed fields are not client editable.
+    for (const field of EDITABLE_FIELDS) {
+      if (Object.hasOwn(req.body, field)) {
+        transaction.set(field, req.body[field]);
+      }
+    }
 
     await transaction.save();
 
-    /* ===============================
-       SYNC BUDGETS
-    ================================= */
-
-    await updateBudgetTotals(
-      req.user._id
-    );
-
-    /* ===============================
-       EMIT DASHBOARD UPDATES
-    ================================= */
-
-    await emitDashboardUpdates(
-      req.user._id,
-      transaction,
-      "transaction:updated"
-    );
+    await runAfterWrite(req.user._id, transaction, "transaction:updated");
 
     return res.json(transaction);
   } catch (err) {
-    console.error(
-      "UPDATE_TRANSACTION_ERROR:",
-      err
-    );
-
-    return res.status(500).json({
-      message: err.message,
-    });
+    return sendControllerError(res, err, "Failed to update transaction", "UPDATE_TRANSACTION_ERROR:");
   }
 };
 
@@ -314,33 +250,10 @@ export const deleteTransaction = async (
       });
     }
 
-    /* ===============================
-       SYNC BUDGETS
-    ================================= */
-
-    await updateBudgetTotals(
-      req.user._id
-    );
-
-    /* ===============================
-       EMIT DASHBOARD UPDATES
-    ================================= */
-
-    await emitDashboardUpdates(
-      req.user._id,
-      deleted,
-      "transaction:deleted"
-    );
+    await runAfterWrite(req.user._id, deleted, "transaction:deleted");
 
     return res.status(204).send();
   } catch (err) {
-    console.error(
-      "DELETE_TRANSACTION_ERROR:",
-      err
-    );
-
-    return res.status(500).json({
-      message: err.message,
-    });
+    return sendControllerError(res, err, "Failed to delete transaction", "DELETE_TRANSACTION_ERROR:");
   }
 };

@@ -1,3 +1,6 @@
+import { dateKey, localDateString, monthKey, previousMonthKey } from "../../../utils/dates.js";
+import { addMoney, subtractMoney } from "../../../utils/money.js";
+
 /* =========================================
    SAFE NUMBER
 ========================================= */
@@ -96,17 +99,15 @@ export const computeFinancials = (
     const isIncome = t.type === "income";
 
     /* TOTALS */
-    if (isIncome) income += amount;
-    else expense += amount;
+    if (isIncome) income = addMoney(income, amount);
+    else expense = addMoney(expense, amount);
 
     /* TODAY */
-    const isToday =
-      date.toDateString() ===
-      now.toDateString();
+    const isToday = dateKey(date) === localDateString(now);
 
     if (isToday) {
-      if (isIncome) todayIncome += amount;
-      else todayExpense += amount;
+      if (isIncome) todayIncome = addMoney(todayIncome, amount);
+      else todayExpense = addMoney(todayExpense, amount);
     }
 
     /* WEEK */
@@ -114,33 +115,28 @@ export const computeFinancials = (
     weekAgo.setDate(now.getDate() - 7);
 
     if (date >= weekAgo) {
-      if (isIncome) weeklyIncome += amount;
-      else weeklyExpense += amount;
+      if (isIncome) weeklyIncome = addMoney(weeklyIncome, amount);
+      else weeklyExpense = addMoney(weeklyExpense, amount);
     }
 
     /* MONTH */
     const sameMonth =
-      date.getMonth() === now.getMonth() &&
-      date.getFullYear() ===
-        now.getFullYear();
+      monthKey(date) === localDateString(now).slice(0, 7);
 
     if (sameMonth) {
-      if (isIncome) monthlyIncome += amount;
-      else monthlyExpense += amount;
+      if (isIncome) monthlyIncome = addMoney(monthlyIncome, amount);
+      else monthlyExpense = addMoney(monthlyExpense, amount);
     }
 
     /* PREVIOUS MONTH */
     const previousMonth =
-      date.getMonth() ===
-        now.getMonth() - 1 &&
-      date.getFullYear() ===
-        now.getFullYear();
+      monthKey(date) === previousMonthKey(now);
 
     if (previousMonth) {
       if (isIncome)
-        previousMonthIncome += amount;
+        previousMonthIncome = addMoney(previousMonthIncome, amount);
       else
-        previousMonthExpense += amount;
+        previousMonthExpense = addMoney(previousMonthExpense, amount);
     }
 
     /* CATEGORY */
@@ -152,14 +148,12 @@ export const computeFinancials = (
     }
 
     if (isIncome)
-      categoryMap[t.category].income += amount;
+      categoryMap[t.category].income = addMoney(categoryMap[t.category].income, amount);
     else
-      categoryMap[t.category].expense += amount;
+      categoryMap[t.category].expense = addMoney(categoryMap[t.category].expense, amount);
 
     /* TREND DATA */
-    const key = date
-      .toISOString()
-      .split("T")[0];
+    const key = dateKey(date);
 
     if (!trendMap[key]) {
       trendMap[key] = {
@@ -169,15 +163,15 @@ export const computeFinancials = (
     }
 
     if (isIncome)
-      trendMap[key].income += amount;
+      trendMap[key].income = addMoney(trendMap[key].income, amount);
     else
-      trendMap[key].expense += amount;
+      trendMap[key].expense = addMoney(trendMap[key].expense, amount);
   });
 
   /* =========================================
      CORE FINANCIALS
   ========================================= */
-  const balance = income - expense;
+  const balance = subtractMoney(income, expense);
 
   const savingsRatio =
     income > 0
@@ -257,8 +251,7 @@ export const computeFinancials = (
     ).map(([category, values]) => ({
       category,
       ...values,
-      total:
-        values.income + values.expense,
+      total: addMoney(values.income, values.expense),
     })),
 
     /* TREND CHART */
@@ -267,8 +260,7 @@ export const computeFinancials = (
     ).map(([date, values]) => ({
       date,
       ...values,
-      balance:
-        values.income - values.expense,
+      balance: subtractMoney(values.income, values.expense),
     })),
 
     /* RAW */

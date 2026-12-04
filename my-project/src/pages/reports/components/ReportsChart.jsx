@@ -3,16 +3,17 @@
 
 import { TrendingUp, TrendingDown, Wallet } from "lucide-react";
 
+import { subtractMoney, sumMoney } from "../../../utils/money";
+
 const ReportsChart = ({ transactions = [] }) => {
-  const income = transactions
-    .filter((t) => t.type === "income")
-    .reduce((sum, t) => sum + Number(t.amount), 0);
-
-  const expense = transactions
-    .filter((t) => t.type === "expense")
-    .reduce((sum, t) => sum + Number(t.amount), 0);
-
-  const net = income - expense;
+  const total = (type) =>
+    sumMoney(
+      transactions.filter((t) => t.type === type),
+      (t) => t.amount
+    );
+  const income = total("income");
+  const expense = total("expense");
+  const net = subtractMoney(income, expense);
 
   return (
     <div className="w-full max-w-full overflow-hidden rounded-3xl border border-white/10 bg-[#0f172a] p-4 sm:p-6 shadow-xl">

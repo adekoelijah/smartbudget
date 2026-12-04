@@ -83,6 +83,15 @@ const testimonials = [
    FLOATING FINANCIAL NETWORK
 ============================= */
 
+// Generated once, so particles do not jump when the component re-renders.
+const randomPercent = () => Math.random() * 100 + "%";
+const PARTICLES = Array.from({ length: 18 }, () => ({
+  x: randomPercent(),
+  y: randomPercent(),
+  path: [randomPercent(), randomPercent()],
+  duration: 6 + Math.random() * 5,
+}));
+
 const FinanceParticles = () => {
 
   return (
@@ -93,7 +102,7 @@ const FinanceParticles = () => {
       "
     >
 
-      {[...Array(18)].map((_,i)=>(
+      {PARTICLES.map((particle,i)=>(
         <motion
           .div
           key={i}
@@ -104,15 +113,12 @@ const FinanceParticles = () => {
             rounded-full
           "
           initial={{
-            x:Math.random()*100+"%",
-            y:Math.random()*100+"%",
+            x:particle.x,
+            y:particle.y,
           }}
 
           animate={{
-            y:[
-              Math.random()*100+"%",
-              Math.random()*100+"%"
-            ],
+            y:particle.path,
 
             opacity:[
               .2,
@@ -122,7 +128,7 @@ const FinanceParticles = () => {
           }}
 
           transition={{
-            duration:6+Math.random()*5,
+            duration:particle.duration,
             repeat:Infinity,
             ease:"easeInOut"
           }}

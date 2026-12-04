@@ -47,10 +47,17 @@ const PersonalInformation = ({
   const [validationError, setValidationError] =
     useState("");
 
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [notice, setNotice] = useState("");
+
   const [formData, setFormData] = useState(
     () => createInitialData(user)
   );
 
+
+  const isGoogleAccount = user?.authProvider === "google";
+  const emailChanged =
+    formData.email.trim().toLowerCase() !== initialData.email.toLowerCase();
 
   /* =========================================
      CHECK FOR CHANGES
@@ -141,12 +148,27 @@ const PersonalInformation = ({
       return;
     }
 
+    if (emailChanged && !currentPassword) {
+      setValidationError(
+        "Enter your current password to change your email address."
+      );
+      return;
+    }
+
     setValidationError("");
+    setNotice("");
 
     try {
-      const result = await onUpdate(formData);
+      const result = await onUpdate(
+        emailChanged ? { ...formData, currentPassword } : formData
+      );
 
       if (result?.success) {
+        setCurrentPassword("");
+        if (emailChanged) {
+          setNotice(result.message || "Check your new email address to confirm the change.");
+          setFormData(createInitialData(user));
+        }
         setIsEditing(false);
         setValidationError("");
       } else {
@@ -173,6 +195,7 @@ const PersonalInformation = ({
   ========================================= */
 
   const handleCancel = () => {
+    setCurrentPassword("");
     setFormData(
       createInitialData(user)
     );
@@ -340,9 +363,24 @@ const PersonalInformation = ({
             name="email"
             type="email"
             value={formData.email}
-            disabled={!isEditing || isSaving}
+            disabled={!isEditing || isSaving || isGoogleAccount}
             onChange={handleChange}
           />
+
+          {isEditing && emailChanged && (
+            <FormField
+              icon={<Mail className="w-5 h-5" />}
+              label="Current Password (required to change email)"
+              name="currentPassword"
+              type="password"
+              value={currentPassword}
+              disabled={isSaving}
+              onChange={(event) => {
+                setValidationError("");
+                setCurrentPassword(event.target.value);
+              }}
+            />
+          )}
 
           <FormField
             icon={<Phone
@@ -391,6 +429,15 @@ const PersonalInformation = ({
           />
         </div>
       </div>
+
+      {notice && (
+        <p
+          role="status"
+          className="px-6 sm:px-8 pb-4 text-sm text-emerald-600"
+        >
+          {notice}
+        </p>
+      )}
 
       {/* =========================================
           SAVE BAR

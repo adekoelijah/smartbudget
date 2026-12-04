@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { localDateString } from "../../../utils/dates";
 import { ArrowUpCircle, ArrowDownCircle, Repeat, Plus } from "lucide-react";
 
 const incomeCategories = ["Salary", "Freelance", "Business", "Bonus", "Other"];
@@ -28,7 +29,7 @@ const MoneyMovementPanel = ({
       amount: Number(amount),
       category,
       title: category,
-      date: new Date().toISOString().slice(0, 10),
+      date: localDateString(),
     };
 
     onCreateTransaction?.(payload);

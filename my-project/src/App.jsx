@@ -16,14 +16,14 @@ import SmartSaveLayout from "./pages/SmartSave/SmartSaveLayout.jsx";
    PUBLIC PAGES
 ========================================================= */
 
-import Landing from "./pages/Landing";
-import Login from "./pages/auth/Login";
-import Signup from "./pages/auth/Signup";
-import VerifyEmail from "./pages/auth/VerifyEmail.jsx";
-import EmailVerificationSuccess from "./pages/auth/EmailVerificationSuccess.jsx";
-import ForgotPassword from "./pages/auth/ForgotPassword.jsx";
-import ResetPassword from "./pages/auth/ResetPassword.jsx";
-import AuthSuccess from "./pages/auth/AuthSuccess.jsx";
+const Landing = lazy(() => import("./pages/Landing"));
+const Login = lazy(() => import("./pages/auth/Login"));
+const Signup = lazy(() => import("./pages/auth/Signup"));
+const VerifyEmail = lazy(() => import("./pages/auth/VerifyEmail.jsx"));
+const EmailVerificationSuccess = lazy(() => import("./pages/auth/EmailVerificationSuccess.jsx"));
+const ForgotPassword = lazy(() => import("./pages/auth/ForgotPassword.jsx"));
+const ResetPassword = lazy(() => import("./pages/auth/ResetPassword.jsx"));
+const AuthSuccess = lazy(() => import("./pages/auth/AuthSuccess.jsx"));
 
 /* =========================================================
    PRIVATE PAGES
@@ -117,12 +117,12 @@ const SavingsChallengesPage = lazy(
     )
 );
 
-// const SavingsForecastPage = lazy(
-//   () =>
-//     import(
-//       "./pages/SmartSave/components/SavingsForecast/SavingForecastPage.jsx"
-//     )
-// );
+const SavingsForecastPage = lazy(
+  () =>
+    import(
+      "./pages/SmartSave/components/SavingsForecast/SavingForecastPage.jsx"
+    )
+);
 
 const SavingsInsightsPage = lazy(
   () =>
@@ -165,7 +165,7 @@ const ProfileSettings = lazy(
 const SecuritySettings = lazy(
   () =>
     import(
-      "./pages/settings/components/sections/SecuritySettings.jsx"
+      "./pages/settings/components/sections/SecuritySettingsContainer.jsx"
     )
 );
 
@@ -402,10 +402,10 @@ const App = () => {
 
       /app/smart-save/forecast
   ----------------------------------------- */}
-  {/* <Route
+  <Route
     path="forecast"
     element={<SavingsForecastPage />}
-  /> */}
+  />
 
   {/* -----------------------------------------
       Savings Insights

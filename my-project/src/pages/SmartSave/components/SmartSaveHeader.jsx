@@ -7,6 +7,7 @@ import {
   Menu,
   Target,
   Trophy,
+  TrendingUp,
   X,
   Zap,
 } from "lucide-react";
@@ -31,6 +32,7 @@ const SMART_SAVE_ROUTES = Object.freeze({
   GOALS: "/app/smart-save/goals",
   ACTIVITY: "/app/smart-save/activity",
   CHALLENGES: "/app/smart-save/challenges",
+  FORECAST: "/app/smart-save/forecast",
   INSIGHTS: "/app/smart-save/insights",
   STRATEGIES: "/app/smart-save/strategies",
 });
@@ -78,6 +80,14 @@ const SMART_SAVE_NAVIGATION = Object.freeze([
     description: "Build better saving habits",
     path: SMART_SAVE_ROUTES.CHALLENGES,
     icon: Trophy,
+  }),
+
+  Object.freeze({
+    id: "forecast",
+    label: "Forecast",
+    description: "See when you reach your goals",
+    path: SMART_SAVE_ROUTES.FORECAST,
+    icon: TrendingUp,
   }),
 
   Object.freeze({

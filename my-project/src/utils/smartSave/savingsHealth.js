@@ -126,53 +126,6 @@ const normalizePercentage = (value) => {
 };
 
 /**
- * Normalize ratio.
- *
- * Supports:
- * 0.75 -> 0.75
- * 75   -> 0.75
- */
-const normalizeRatio = (value) => {
-  const number = toNumber(value);
-
-  if (Math.abs(number) > 1) {
-    return clamp(number / 100, 0, 1);
-  }
-
-  return clamp(number, 0, 1);
-};
-
-/**
- * Normalize an optional boolean.
- */
-const normalizeBoolean = (
-  value,
-  fallback = false
-) => {
-  if (typeof value === "boolean") {
-    return value;
-  }
-
-  if (
-    value === "true" ||
-    value === "1" ||
-    value === 1
-  ) {
-    return true;
-  }
-
-  if (
-    value === "false" ||
-    value === "0" ||
-    value === 0
-  ) {
-    return false;
-  }
-
-  return fallback;
-};
-
-/**
  * Round to a specific number of decimal places.
  */
 const round = (

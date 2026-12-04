@@ -15,6 +15,7 @@ const BudgetModal = ({
   onSubmit,
   onClose,
   editing,
+  error,
 }) => {
 
   const handleChange = (e) => {
@@ -114,6 +115,8 @@ const BudgetModal = ({
                   <input
                     name="limit"
                     type="number"
+                    step="0.01"
+                    min="0.01"
                     value={form.limit}
                     onChange={handleChange}
                     placeholder="Enter amount"
@@ -121,6 +124,11 @@ const BudgetModal = ({
                   />
                 </div>
               </div>
+              {error && (
+                <p role="alert" className="text-sm text-red-400">
+                  {error}
+                </p>
+              )}
 
               {/* SUBMIT */}
               <button

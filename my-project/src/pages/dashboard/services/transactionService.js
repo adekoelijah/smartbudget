@@ -1,5 +1,6 @@
 // import api from "./api"; 
 import api from "../../../services/api";// your axios instance
+import { toCsv } from "../../../utils/csv";
 
 /* =========================
    NORMALIZER (CRITICAL)
@@ -45,12 +46,7 @@ export const exportTransactionsCSV = (
     ).toLocaleDateString(),
   ]);
 
-  const csvContent = [
-    headers.join(","),
-    ...rows.map((r) =>
-      r.join(",")
-    ),
-  ].join("\n");
+  const csvContent = toCsv([headers, ...rows]);
 
   const blob = new Blob(
     [csvContent],

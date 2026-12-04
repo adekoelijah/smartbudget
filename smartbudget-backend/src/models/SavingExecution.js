@@ -60,8 +60,7 @@ const MAX_METADATA_KEYS = 50;
 const isFinitePositiveNumber = (value) =>
   Number.isFinite(value) && value > 0;
 
-const isFiniteNonNegativeNumber = (value) =>
-  Number.isFinite(value) && value >= 0;
+
 
 /* =========================================================
    SAVING EXECUTION SCHEMA
@@ -113,7 +112,7 @@ const SavingExecutionSchema = new Schema(
 
     savingGoal: {
       type: Schema.Types.ObjectId,
-      ref: "SavingGoal",
+      ref: "SavingsGoal",
       required: [true, "Saving goal is required"],
       index: true,
       immutable: true,
@@ -246,7 +245,6 @@ const SavingExecutionSchema = new Schema(
 
     sourceAccount: {
       type: Schema.Types.ObjectId,
-      ref: "BankAccount",
       default: null,
       index: true,
       immutable: true,
@@ -536,9 +534,7 @@ const SavingExecutionSchema = new Schema(
     },
   },
   {
-    timestamps: true,
-
-    versionKey: "__v",
+versionKey: "__v",
 
     strict: true,
 

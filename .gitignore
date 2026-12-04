@@ -113,3 +113,6 @@ build/
 # mac/windows files
 .DS_Store
 Thumbs.db
+
+# The example file holds no secrets.
+!smartbudget-backend/.env.example

@@ -1,8 +1,6 @@
 
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -21,12 +19,13 @@ import {
 } from "../services/notificationService";
 
 import { useAuth } from "../hooks/useAuth";
+import NotificationContext from "./notificationContextObject";
 
 /* =========================================================
    CONTEXT
 ========================================================= */
 
-const NotificationContext = createContext(null);
+
 
 /* =========================================================
    DEFAULT NOTIFICATION PREFERENCES
@@ -873,21 +872,4 @@ export const NotificationProvider = ({ children }) => {
   );
 };
 
-/* =========================================================
-   HOOK
-========================================================= */
 
-export const useNotifications = () => {
-  const context =
-    useContext(NotificationContext);
-
-  if (!context) {
-    throw new Error(
-      "useNotifications must be used within NotificationProvider."
-    );
-  }
-
-  return context;
-};
-
-export default NotificationContext;

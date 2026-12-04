@@ -26,9 +26,11 @@ const format = (n) =>
 
 const TransactionHistory = (props) => {
   // 🔥 Accept BOTH prop styles safely
-  const raw = props?.transactions || props?.data || [];
+  const transactions = props?.transactions;
+  const fallback = props?.data;
 
   const data = useMemo(() => {
+    const raw = transactions || fallback || [];
     let tx = normalize(raw);
 
     // DEBUG SAFETY (you can remove later)
@@ -47,7 +49,7 @@ const TransactionHistory = (props) => {
     });
 
     return tx;
-  }, [raw]);
+  }, [transactions, fallback]);
 
   return (
     <div className="bg-white border border-slate-200 rounded-3xl shadow-sm">

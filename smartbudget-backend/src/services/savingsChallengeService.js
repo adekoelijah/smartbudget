@@ -1,8 +1,10 @@
 // services/savingsChallengeService.js
 
+import { addMoney, subtractMoney, toMinor } from "../utils/money.js";
 import mongoose from "mongoose";
 
 import SavingsChallenge from "../models/SavingsChallenge.js";
+import SavingContribution from "../models/SavingContribution.js";
 
 /* =========================================================
    CONSTANTS
@@ -18,10 +20,7 @@ const CHALLENGE_STATUSES = [
   "cancelled",
 ];
 
-const ACTIVE_STATUSES = [
-  "active",
-  "paused",
-];
+
 
 const TERMINAL_STATUSES = [
   "completed",
@@ -30,9 +29,7 @@ const TERMINAL_STATUSES = [
   "cancelled",
 ];
 
-const NON_DELETED_FILTER = {
-  isDeleted: false,
-};
+
 
 const VALID_OBJECT_ID =
   mongoose.Types.ObjectId.isValid;
@@ -1116,27 +1113,14 @@ export const updateSavingsChallenge =
 
     const allowedFields = [
       "name",
-      "slug",
       "description",
       "difficulty",
-      "visibility",
       "currency",
       "target",
       "frequency",
       "startDate",
       "endDate",
-      "savingAccount",
-      "savingPlan",
-      "autoSaveEnabled",
-      "autoSave",
-      "participantCount",
       "allowEarlyCompletion",
-      "allowPartialContribution",
-      "allowOverContribution",
-      "rolloverMissedContribution",
-      "notifyBeforeDue",
-      "notificationDaysBefore",
-      "reward",
     ];
 
     for (
@@ -1315,6 +1299,15 @@ export const activateSavingsChallenge =
         "Only draft or paused challenges can be activated",
         409,
         "INVALID_ACTIVATION"
+      );
+    }
+
+    // End dates are calendar days stored at UTC midnight, and are inclusive.
+    if (challenge.endDate.getTime() + 24 * 60 * 60 * 1000 <= Date.now()) {
+      throw new SavingsChallengeServiceError(
+        "This challenge has already ended",
+        409,
+        "CHALLENGE_ENDED"
       );
     }
 
@@ -1796,28 +1789,48 @@ export const applyContributionToChallenge =
       );
     }
 
-    const contribution =
-      normalizeAmount(
-        amount,
-        "Contribution amount"
-      );
+  const record = await SavingContribution.findOne({
+    _id: contributionId,
+    user: userId,
+  }).session(session);
 
-    /*
-     * Idempotency protection.
-     *
-     * If this exact contribution has already been applied
-     * to the challenge, return the current challenge rather
-     * than incrementing progress twice.
-     */
-    if (
-      challenge.lastContribution &&
-      String(
-        challenge.lastContribution
-      ) ===
-        String(contributionId)
-    ) {
+  if (!record) {
+    throw new SavingsChallengeServiceError(
+      "Contribution not found",
+      404,
+      "CONTRIBUTION_NOT_FOUND"
+    );
+  }
+
+  // Replaying the same contribution changes nothing.
+  if (record.appliedChallenge) {
+    if (String(record.appliedChallenge) === String(challenge._id)) {
       return challenge;
     }
+    throw new SavingsChallengeServiceError(
+      "Contribution has already been applied to another challenge",
+      409,
+      "CONTRIBUTION_ALREADY_APPLIED"
+    );
+  }
+
+  if (record.status !== "completed") {
+    throw new SavingsChallengeServiceError(
+      "Only completed contributions can be applied",
+      409,
+      "CONTRIBUTION_NOT_COMPLETED"
+    );
+  }
+
+  const contribution = record.amount;
+
+  if (amount != null && toMinor(amount) !== toMinor(contribution)) {
+    throw new SavingsChallengeServiceError(
+      "Amount does not match the contribution",
+      409,
+      "CONTRIBUTION_AMOUNT_MISMATCH"
+    );
+  }
 
     /*
      * Secondary operation-reference protection.
@@ -1887,9 +1900,7 @@ export const applyContributionToChallenge =
         "Contribution date"
       );
 
-    const newAmount =
-      current +
-      contribution;
+    const newAmount = addMoney(current, contribution);
 
     const cappedAmount =
       challenge.allowOverContribution
@@ -1901,9 +1912,7 @@ export const applyContributionToChallenge =
 
     const newRemaining =
       Math.max(
-        target -
-          cappedAmount,
-        0
+        subtractMoney(target, cappedAmount), 0
       );
 
     const newPercentage =
@@ -1939,8 +1948,7 @@ export const applyContributionToChallenge =
       ] = {
         $lte:
           Math.max(
-            target -
-              contribution,
+            subtractMoney(target, contribution),
             0
           ),
       };
@@ -2000,6 +2008,26 @@ export const applyContributionToChallenge =
         "completion.completionPercentage"
       ] =
         newPercentage;
+    }
+
+    // Claim the contribution in the same transaction so it counts only once.
+    const claim = await SavingContribution.updateOne(
+      {
+        _id: contributionId,
+        user: userId,
+        status: "completed",
+        appliedChallenge: null,
+      },
+      { $set: { appliedChallenge: challenge._id } },
+      { session }
+    );
+
+    if (claim.modifiedCount !== 1) {
+      throw new SavingsChallengeServiceError(
+        "Contribution has already been applied",
+        409,
+        "CONTRIBUTION_ALREADY_APPLIED"
+      );
     }
 
     const updated =
@@ -2171,9 +2199,7 @@ export const getChallengeSnapshot =
 
     const remaining =
       Math.max(
-        target -
-          contributed,
-        0
+        subtractMoney(target, contributed), 0
       );
 
     const percentage =
@@ -2645,9 +2671,7 @@ const buildChallengeSummary = (
 
       remainingAmount:
         Math.max(
-          totalTarget -
-            totalContributed,
-          0
+          subtractMoney(totalTarget, totalContributed), 0
         ),
 
       overallProgress,

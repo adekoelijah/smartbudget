@@ -65,7 +65,6 @@ import {
   calculatePeriodsRequired,
   calculateProjectedCompletionDate,
   roundMoney,
-  roundPercentage,
   normalizeFrequency,
 } from "./savingCalculationService.js";
 
@@ -741,7 +740,7 @@ export const generateTargetDateInsights = ({
 ============================================================ */
 
 export const generateContributionInsights = ({
-  snapshot,
+  
   contributionCount = 0,
   averageContribution = 0,
   largestContribution = 0,

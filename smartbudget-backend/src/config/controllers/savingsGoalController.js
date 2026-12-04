@@ -36,6 +36,21 @@ const sendSuccess = (
 };
 
 const sendError = (res, error) => {
+  // A rejected value is the caller's mistake, not a server fault.
+  if (error?.name === "ValidationError") {
+    const errors = Object.values(error.errors || {}).map(({ path, message }) => ({
+      field: path,
+      message,
+    }));
+
+    return res.status(400).json({
+      success: false,
+      message: errors[0]?.message || "Savings goal validation failed",
+      code: "VALIDATION_ERROR",
+      errors,
+    });
+  }
+
   const statusCode =
     Number(error?.statusCode) >= 400
       ? Number(error.statusCode)

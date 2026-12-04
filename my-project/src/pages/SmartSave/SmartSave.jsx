@@ -43,7 +43,7 @@ const SMART_SAVE_ROUTES = Object.freeze({
   INSIGHTS: "/app/smart-save/insights",
   STRATEGIES: "/app/smart-save/strategies",
   EMERGENCY_FUND: "/app/smart-save/emergency-fund",
-  // FORECAST: "/app/smart-save/forecast",
+  FORECAST: "/app/smart-save/forecast",
 });
 
 /*

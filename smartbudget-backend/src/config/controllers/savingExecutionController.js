@@ -92,12 +92,11 @@ export const createSavingExecution = async (
       getAuthenticatedUserId(req);
 
     if (!userId) {
-      return sendError(
-        res,
-        "Authentication required",
-        401,
-        "UNAUTHORIZED"
-      );
+      return sendError(res, {
+        statusCode: 401,
+        message: "Authentication required",
+        code: "UNAUTHORIZED",
+      });
     }
 
     const {
@@ -108,12 +107,11 @@ export const createSavingExecution = async (
     } = req.body || {};
 
     if (!scheduleId) {
-      return sendError(
-        res,
-        "Saving schedule ID is required",
-        400,
-        "SCHEDULE_ID_REQUIRED"
-      );
+      return sendError(res, {
+        statusCode: 400,
+        message: "Saving schedule ID is required",
+        code: "SCHEDULE_ID_REQUIRED",
+      });
     }
 
     const execution =
@@ -128,12 +126,11 @@ export const createSavingExecution = async (
           metadata || {},
       });
 
-    return sendSuccess(
-      res,
-      execution,
-      "Saving execution created successfully",
-      201
-    );
+    return sendSuccess(res, {
+      statusCode: 201,
+      message: "Saving execution created successfully",
+      data: execution,
+    });
   } catch (error) {
     return next(error);
   }
@@ -156,24 +153,22 @@ export const getSavingExecution = async (
       getAuthenticatedUserId(req);
 
     if (!userId) {
-      return sendError(
-        res,
-        "Authentication required",
-        401,
-        "UNAUTHORIZED"
-      );
+      return sendError(res, {
+        statusCode: 401,
+        message: "Authentication required",
+        code: "UNAUTHORIZED",
+      });
     }
 
     const { executionId } =
       req.params;
 
     if (!executionId) {
-      return sendError(
-        res,
-        "Execution ID is required",
-        400,
-        "EXECUTION_ID_REQUIRED"
-      );
+      return sendError(res, {
+        statusCode: 400,
+        message: "Execution ID is required",
+        code: "EXECUTION_ID_REQUIRED",
+      });
     }
 
     const execution =
@@ -182,11 +177,10 @@ export const getSavingExecution = async (
         userId,
       });
 
-    return sendSuccess(
-      res,
-      execution,
-      "Saving execution retrieved successfully"
-    );
+    return sendSuccess(res, {
+      message: "Saving execution retrieved successfully",
+      data: execution,
+    });
   } catch (error) {
     return next(error);
   }
@@ -217,12 +211,11 @@ export const listSavingExecutions = async (
       getAuthenticatedUserId(req);
 
     if (!userId) {
-      return sendError(
-        res,
-        "Authentication required",
-        401,
-        "UNAUTHORIZED"
-      );
+      return sendError(res, {
+        statusCode: 401,
+        message: "Authentication required",
+        code: "UNAUTHORIZED",
+      });
     }
 
     const {
@@ -257,11 +250,10 @@ export const listSavingExecutions = async (
           limit || 20,
       });
 
-    return sendSuccess(
-      res,
-      result,
-      "Saving executions retrieved successfully"
-    );
+    return sendSuccess(res, {
+      message: "Saving executions retrieved successfully",
+      data: result,
+    });
   } catch (error) {
     return next(error);
   }
@@ -285,12 +277,11 @@ export const getSavingExecutionStats =
         getAuthenticatedUserId(req);
 
       if (!userId) {
-        return sendError(
-          res,
-          "Authentication required",
-          401,
-          "UNAUTHORIZED"
-        );
+        return sendError(res, {
+        statusCode: 401,
+        message: "Authentication required",
+        code: "UNAUTHORIZED",
+      });
       }
 
       const stats =
@@ -298,11 +289,10 @@ export const getSavingExecutionStats =
           userId
         );
 
-      return sendSuccess(
-        res,
-        stats,
-        "Saving execution statistics retrieved successfully"
-      );
+      return sendSuccess(res, {
+      message: "Saving execution statistics retrieved successfully",
+      data: stats,
+    });
     } catch (error) {
       return next(error);
     }
@@ -331,12 +321,11 @@ export const cancelSavingExecution =
         getAuthenticatedUserId(req);
 
       if (!userId) {
-        return sendError(
-          res,
-          "Authentication required",
-          401,
-          "UNAUTHORIZED"
-        );
+        return sendError(res, {
+        statusCode: 401,
+        message: "Authentication required",
+        code: "UNAUTHORIZED",
+      });
       }
 
       const {
@@ -348,12 +337,11 @@ export const cancelSavingExecution =
       } = req.body || {};
 
       if (!executionId) {
-        return sendError(
-          res,
-          "Execution ID is required",
-          400,
-          "EXECUTION_ID_REQUIRED"
-        );
+        return sendError(res, {
+        statusCode: 400,
+        message: "Execution ID is required",
+        code: "EXECUTION_ID_REQUIRED",
+      });
       }
 
       const execution =
@@ -363,11 +351,10 @@ export const cancelSavingExecution =
           reason,
         });
 
-      return sendSuccess(
-        res,
-        execution,
-        "Saving execution cancelled successfully"
-      );
+      return sendSuccess(res, {
+      message: "Saving execution cancelled successfully",
+      data: execution,
+    });
     } catch (error) {
       return next(error);
     }
@@ -391,12 +378,11 @@ export const retrySavingExecution =
         getAuthenticatedUserId(req);
 
       if (!userId) {
-        return sendError(
-          res,
-          "Authentication required",
-          401,
-          "UNAUTHORIZED"
-        );
+        return sendError(res, {
+        statusCode: 401,
+        message: "Authentication required",
+        code: "UNAUTHORIZED",
+      });
       }
 
       const {
@@ -404,12 +390,11 @@ export const retrySavingExecution =
       } = req.params;
 
       if (!executionId) {
-        return sendError(
-          res,
-          "Execution ID is required",
-          400,
-          "EXECUTION_ID_REQUIRED"
-        );
+        return sendError(res, {
+        statusCode: 400,
+        message: "Execution ID is required",
+        code: "EXECUTION_ID_REQUIRED",
+      });
       }
 
       /*
@@ -424,20 +409,19 @@ export const retrySavingExecution =
        */
       const execution =
         await savingExecutionService.retrySavingExecution(
-          executionId
-        );
+        executionId,
+        userId
+      );
 
       /*
        * Prevent an unused-variable lint warning while keeping
        * authentication explicit.
        */
-      void userId;
 
-      return sendSuccess(
-        res,
-        execution,
-        "Saving execution queued for retry"
-      );
+      return sendSuccess(res, {
+      message: "Saving execution queued for retry",
+      data: execution,
+    });
     } catch (error) {
       return next(error);
     }

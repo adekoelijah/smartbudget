@@ -44,20 +44,13 @@ const router = express.Router();
 router.get("/google", googleAuth);
 // router.get("/google/callback", googleCallback);
 
-router.get(
- "/google/callback",
- (req,res,next)=>{
-   console.log("🔥 GOOGLE CALLBACK ROUTE HIT");
-   console.log("QUERY:", req.query);
-   next();
- },
- googleCallback
-);
+router.get("/google/callback", googleCallback);
 
 router.post("/signup", rateLimit("signup"), asyncHandler(signup));
 router.post("/login", rateLimit("login"), asyncHandler(login));
 router.post(
     "/refresh-token",
+    rateLimit("refreshToken"),
     asyncHandler(refreshAccessToken)
 );
 
@@ -74,12 +67,13 @@ router.post(
 
 router.post(
     "/forgot-password",
-    rateLimit("forgot-password"),
+    rateLimit("forgotPassword"),
     asyncHandler(forgotPassword)
 );
 
 router.post(
     "/reset-password/:token",
+    rateLimit("resetPassword"),
     asyncHandler(resetPassword)
 );
 // router.post("/logout", logout);
@@ -94,7 +88,7 @@ router.post(
 
 /* PROTECTED */
 router.get("/me", protect, asyncHandler(getCurrentUser));
-router.put("/change-password", protect, asyncHandler(changePassword));
+router.put("/change-password", protect, rateLimit("changePassword"), asyncHandler(changePassword));
 
 export default router;
 

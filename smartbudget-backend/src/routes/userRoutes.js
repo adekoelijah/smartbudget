@@ -31,6 +31,7 @@ import {
   updateCurrentUser,
   uploadAvatarController,
 } from "../config/controllers/userController.js";
+import rateLimit from "../middleware/rateLimitMiddleware.js";
 
 const router = express.Router();
 
@@ -49,6 +50,7 @@ router.get(
 router.put(
   "/profile",
   protect,
+  rateLimit("profileUpdate"),
   updateCurrentUser
 );
 

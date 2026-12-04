@@ -57,7 +57,6 @@ const ChangePhotoModal = ({
   ============================================================ */
 
   const [selectedFile, setSelectedFile] = useState(null);
-  const [preview, setPreview] = useState(currentImage || "");
   const [error, setError] = useState("");
 
   /* ============================================================
@@ -77,29 +76,41 @@ const ChangePhotoModal = ({
      RESET MODAL
   ============================================================ */
 
-  const resetModal = useCallback(() => {
+  const clearFileSelection = useCallback(() => {
     revokePreviewUrl();
-
-    setSelectedFile(null);
-    setError("");
-    setPreview(currentImage || "");
 
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
-  }, [currentImage, revokePreviewUrl]);
+  }, [revokePreviewUrl]);
+
+  const resetModal = useCallback(() => {
+    clearFileSelection();
+    setSelectedFile(null);
+    setError("");
+  }, [clearFileSelection]);
 
   /* ============================================================
-     SYNC CURRENT IMAGE
+     RESET ON OPEN / IMAGE CHANGE
   ============================================================ */
 
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
+  const openKey = open ? `open:${currentImage}` : "closed";
+  const [syncedKey, setSyncedKey] = useState(openKey);
 
-    resetModal();
-  }, [open, resetModal]);
+  if (syncedKey !== openKey) {
+    setSyncedKey(openKey);
+
+    if (open) {
+      setSelectedFile(null);
+      setError("");
+    }
+  }
+
+  useEffect(() => {
+    if (open) {
+      clearFileSelection();
+    }
+  }, [open, currentImage, clearFileSelection]);
 
   /* ============================================================
      COMPONENT CLEANUP
@@ -175,7 +186,6 @@ const ChangePhotoModal = ({
       previewUrlRef.current = objectUrl;
 
       setSelectedFile(file);
-      setPreview(objectUrl);
       setError("");
     },
     [revokePreviewUrl, validateFile]

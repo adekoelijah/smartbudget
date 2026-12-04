@@ -849,9 +849,10 @@ setSessions
 const [
 loading,
 setLoading
-] = useState(
-INITIAL_LOADING
-);
+] = useState(() => ({
+...INITIAL_LOADING,
+sessions: Boolean(user),
+}));
 
 
 
@@ -957,7 +958,7 @@ setError("");
 
 
 
-const validatePassword = ()=>{
+const validatePassword = useCallback(()=>{
 
 
 if(
@@ -1002,7 +1003,7 @@ return "Passwords do not match";
 
 return null;
 
-};
+}, [passwordForm]);
 
 
 
@@ -1108,7 +1109,8 @@ false
 
 },
 [
-passwordForm
+passwordForm,
+validatePassword
 ]
 );
 
@@ -1125,53 +1127,27 @@ FETCH LOGIN SESSIONS
 */
 
 
+const requestSessions =
+useCallback(
+()=>
+getLoginSessions()
+.then((response)=>{
+setSessions(response?.sessions || []);
+})
+.catch(handleError)
+.finally(()=>{
+updateLoading("sessions", false);
+}),
+[]
+);
+
 const fetchSessions =
 useCallback(
-async()=>{
-
-
-try{
-
-
-updateLoading(
-"sessions",
-true
-);
-
-
-const response =
-await getLoginSessions();
-
-
-
-setSessions(
-response?.sessions || []
-);
-
-
-
-}catch(err){
-
-
-handleError(err);
-
-
-
-}finally{
-
-
-updateLoading(
-"sessions",
-false
-);
-
-
-}
-
-
-
+()=>{
+updateLoading("sessions", true);
+return requestSessions();
 },
-[]
+[requestSessions]
 );
 
 
@@ -1577,13 +1553,13 @@ useEffect(()=>{
 
 if(user){
 
-fetchSessions();
+requestSessions();
 
 }
 
 },[
 user,
-fetchSessions
+requestSessions
 ]);
 
 

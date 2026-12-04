@@ -17,14 +17,12 @@ import {
 import { UserProvider } from "./context/UserContext";
 
 
-import setupRefreshTokenInterceptor from "./services/refreshTokenInterceptor";
 
 import "./index.css";
 
 
 
 // Initialize automatic token refresh
-setupRefreshTokenInterceptor();
 
 
 

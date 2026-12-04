@@ -414,6 +414,15 @@ const API_TIMEOUT = 15000;
 const REFRESH_ENDPOINT =
   "/auth/refresh-token";
 
+const NO_REFRESH_ENDPOINTS = [
+  "/auth/login",
+  "/auth/signup",
+  "/auth/forgot-password",
+  "/auth/reset-password",
+  "/auth/resend-verification",
+  "/auth/verify-email",
+];
+
 /*
 ============================================================
 AXIOS INSTANCE
@@ -692,6 +701,18 @@ api.interceptors.response.use(
 
       dispatchAuthLogout();
 
+      return Promise.reject(error);
+    }
+
+    /*
+     * A 401 from a sign-in or recovery endpoint is an answer to that request
+     * (for example a wrong password), not an expired session.
+     */
+    if (
+      NO_REFRESH_ENDPOINTS.some(
+        (endpoint) => requestUrl.startsWith(endpoint)
+      )
+    ) {
       return Promise.reject(error);
     }
 

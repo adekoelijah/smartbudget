@@ -22,17 +22,19 @@ const useTransactions = () => {
   /* =========================
      FETCH
   ========================= */
-  const fetchTransactions = useCallback(async () => {
-    try {
-      setLoading(true);
-      const res = await getTransactions();
-      setTransactions(normalize(res));
-    } catch (err) {
-      console.error("Transaction fetch error:", err);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const requestTransactions = useCallback(
+    () =>
+      getTransactions()
+        .then((res) => setTransactions(normalize(res)))
+        .catch((err) => console.error("Transaction fetch error:", err))
+        .finally(() => setLoading(false)),
+    []
+  );
+
+  const refetch = useCallback(() => {
+    setLoading(true);
+    return requestTransactions();
+  }, [requestTransactions]);
 
   /* =========================
      CREATE (OPTIMISTIC)
@@ -83,13 +85,13 @@ const useTransactions = () => {
      INITIAL LOAD
   ========================= */
   useEffect(() => {
-    fetchTransactions();
-  }, [fetchTransactions]);
+    requestTransactions();
+  }, [requestTransactions]);
 
   return {
     transactions,
     loading,
-    refetch: fetchTransactions,
+    refetch,
     addTransaction,
   };
 };

@@ -36,7 +36,7 @@ echo ""
 # ✅ Frontend Setup
 cd ../my-project
 
-if [ ! -f .env.local ]; then
+if [ ! -f .env.local ] && [ -f .env.example ]; then
   echo "📱 Setting up Frontend..."
   echo "  Creating .env.local file from .env.example..."
   cp .env.example .env.local

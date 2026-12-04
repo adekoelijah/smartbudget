@@ -1,3 +1,4 @@
+import { addMoney, subtractMoney } from "../utils/money.js";
 import mongoose from "mongoose";
 
 import SavingExecution from "../models/SavingExecution.js";
@@ -37,9 +38,20 @@ const DEFAULT_MAX_RETRIES = 3;
    ERROR FACTORY
 ========================================================= */
 
-const createError = (message, code = "SAVING_EXECUTION_ERROR") => {
+const getStatusCode = (code) => {
+  if (code.endsWith("_NOT_FOUND")) return 404;
+  if (/^INVALID_.*STATE$|_NOT_(ACTIVE|AUTOMATIC|CANCELLABLE|RETRYABLE)$|^MAX_RETRIES/.test(code)) return 409;
+  if (/^(INVALID|UNSUPPORTED)_|_REQUIRED$/.test(code)) return 400;
+  return 500;
+};
+
+const createError = (
+  message,
+  code = "SAVING_EXECUTION_ERROR"
+) => {
   const error = new Error(message);
   error.code = code;
+  error.statusCode = getStatusCode(code);
   return error;
 };
 
@@ -823,7 +835,6 @@ export const cancelSavingExecution = async ({
  */
 export const processSavingExecution = async ({
   executionId,
-  baseAmount = null,
 }) => {
   const claimed =
     await claimSavingExecution(
@@ -949,12 +960,7 @@ export const processSavingExecution = async ({
 
         const remaining =
           Math.max(
-            Number(
-              goal.targetAmount || 0
-            ) -
-              Number(
-                goal.currentAmount || 0
-              ),
+            subtractMoney(goal.targetAmount, goal.currentAmount),
             0
           );
 
@@ -1088,16 +1094,15 @@ export const processSavingExecution = async ({
               status: "active",
 
               /*
-               * Do not allow the cached amount to exceed the
-               * target for normal goal completion.
-               */
+             * Do not allow the cached amount to exceed the
+             * target unless the schedule continues past it.
+             */
+            ...(schedule.goalCompletionAction !== "continue" && {
               currentAmount: {
-                $lt:
-                  Number(
-                    goal.targetAmount
-                  ),
+                $lt: Number(goal.targetAmount),
               },
-            },
+            }),
+          },
             {
               $inc: {
                 currentAmount:
@@ -1168,9 +1173,7 @@ export const processSavingExecution = async ({
           ) + 1;
 
         schedule.totalContributed =
-          Number(
-            schedule.totalContributed || 0
-          ) + amount;
+          addMoney(schedule.totalContributed, amount);
 
         schedule.consecutiveFailures =
           0;
@@ -1348,8 +1351,8 @@ export const processDueSavingExecutions =
 ========================================================= */
 
 export const retrySavingExecution =
-  async (executionId) => {
-    if (!isValidObjectId(executionId)) {
+  async (executionId, userId) => {
+    if (!isValidObjectId(executionId) || !isValidObjectId(userId)) {
       throw createError(
         "Invalid execution ID",
         "INVALID_EXECUTION_ID"
@@ -1357,9 +1360,10 @@ export const retrySavingExecution =
     }
 
     const execution =
-      await SavingExecution.findById(
-        executionId
-      );
+      await SavingExecution.findOne({
+        _id: executionId,
+        user: userId,
+      });
 
     if (!execution) {
       throw createError(
@@ -1446,7 +1450,7 @@ export const getSavingExecutionById =
           "name strategy frequency status"
         )
         .populate(
-          "contribution",
+          "savingContribution",
           "amount currency status completedAt"
         );
 
@@ -1559,7 +1563,7 @@ export const listSavingExecutions =
             "name strategy frequency"
           )
           .populate(
-            "contribution",
+            "savingContribution",
             "amount status completedAt"
           ),
 

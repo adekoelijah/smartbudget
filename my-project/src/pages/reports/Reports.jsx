@@ -1,7 +1,7 @@
 
 
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useCallback } from "react";
 
 import ReportsHeader from "./components/ReportsHeader";
 import ReportsFilters from "./components/ReportsFilters";
@@ -16,61 +16,51 @@ import { computeFinancialInsights } from "../../utils/financeAI";
 import { saveAs } from "file-saver";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { toCsv } from "../../utils/csv";
+import { isInReportRange } from "../../utils/dates";
+import { subtractMoney, sumMoney } from "../../utils/money";
 
 const Reports = () => {
   /* ================= STATE ================= */
   const [transactions, setTransactions] = useState([]);
   const [budgets, setBudgets] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [syncing, setSyncing] = useState(false);
+  const [syncing, setSyncing] = useState(true);
   const [lastSync, setLastSync] = useState(null);
   const [range, setRange] = useState("month");
 
   /* ================= DATA FETCH ================= */
-  const fetchReportsData = async () => {
-    try {
-      setSyncing(true);
+  const requestReportsData = useCallback(
+    () =>
+      Promise.all([getTransactions(), getBudgets()])
+        .then(([tx, bd]) => {
+          setTransactions(tx || []);
+          setBudgets(bd || []);
+          setLastSync(new Date());
+        })
+        .catch((err) => console.error("Reports fetch error:", err))
+        .finally(() => {
+          setLoading(false);
+          setSyncing(false);
+        }),
+    []
+  );
 
-      const [tx, bd] = await Promise.all([
-        getTransactions(),
-        getBudgets(),
-      ]);
-
-      setTransactions(tx || []);
-      setBudgets(bd || []);
-      setLastSync(new Date());
-    } catch (err) {
-      console.error("Reports fetch error:", err);
-    } finally {
-      setLoading(false);
-      setSyncing(false);
-    }
+  const fetchReportsData = () => {
+    setSyncing(true);
+    return requestReportsData();
   };
 
   useEffect(() => {
-    fetchReportsData();
-  }, []);
+    requestReportsData();
+  }, [requestReportsData]);
 
   /* ================= FILTER ENGINE ================= */
   const filteredTransactions = useMemo(() => {
     const now = new Date();
-
-    return transactions.filter((t) => {
-      const date = new Date(t.date);
-      const diffDays =
-        (now - date) / (1000 * 60 * 60 * 24);
-
-      const type = t.type?.toLowerCase();
-
-      if (range === "week") return diffDays <= 7;
-      if (range === "month") return diffDays <= 30;
-      if (range === "year") return diffDays <= 365;
-
-      return true;
-    });
+    return transactions.filter((t) => isInReportRange(t.date, range, now));
   }, [transactions, range]);
 
-  /* ================= AI INSIGHTS ================= */
   const aiInsights = useMemo(() => {
     return computeFinancialInsights(
       filteredTransactions,
@@ -80,23 +70,17 @@ const Reports = () => {
 
   /* ================= METRICS ================= */
   const reportMetrics = useMemo(() => {
-    const income = filteredTransactions
-      .filter((t) => t.type?.toLowerCase() === "income")
-      .reduce((sum, t) => sum + Number(t.amount || 0), 0);
-
-    const expense = filteredTransactions
-      .filter((t) => t.type?.toLowerCase() === "expense")
-      .reduce((sum, t) => sum + Number(t.amount || 0), 0);
-
-    const savings = income - expense;
+    const total = (type) =>
+      sumMoney(
+        filteredTransactions.filter((t) => t.type?.toLowerCase() === type),
+        (t) => t.amount
+      );
+    const income = total("income");
+    const expense = total("expense");
+    const savings = subtractMoney(income, expense);
     const savingsRate = income ? (savings / income) * 100 : 0;
 
-    return {
-      income,
-      expense,
-      savings,
-      savingsRate,
-    };
+    return { income, expense, savings, savingsRate };
   }, [filteredTransactions]);
 
   /* ================= EXPORT HELPERS ================= */
@@ -112,9 +96,7 @@ const Reports = () => {
         new Date(t.date).toLocaleDateString(),
       ]);
 
-      const csv = [headers, ...rows]
-        .map((row) => row.join(","))
-        .join("\n");
+      const csv = toCsv([headers, ...rows]);
 
       const blob = new Blob([csv], {
         type: "text/csv;charset=utf-8;",
@@ -135,7 +117,7 @@ const Reports = () => {
 
       const rows = filteredTransactions.map((t) => [
         t.title,
-        `₦${t.amount}`,
+        `NGN ${t.amount}`,
         t.type,
         t.category,
         new Date(t.date).toLocaleDateString(),

@@ -1,7 +1,7 @@
 
 
+import { dateKey, localDateString } from "../../../utils/dates";
 import {
-  useEffect,
   useState,
 } from "react";
 
@@ -71,10 +71,7 @@ const TransactionModal = ({
       type,
       amount: "",
       category: "",
-      date:
-        new Date()
-          .toISOString()
-          .slice(0, 10),
+      date: localDateString(),
       note: "",
     });
 
@@ -87,66 +84,52 @@ const TransactionModal = ({
   /* =========================================
      RESET / INIT
   ========================================= */
-  useEffect(() => {
-    if (!open) return;
+  const [formSource, setFormSource] =
+    useState(null);
 
-    /**
-     * EDIT MODE
-     */
+  const needsReset =
+    open &&
+    (!formSource ||
+      formSource.initialData !== initialData ||
+      formSource.type !== type);
+
+  if (!open && formSource) {
+    setFormSource(null);
+  }
+
+  if (needsReset) {
+    setFormSource({ initialData, type });
+
     if (initialData) {
+      /**
+       * EDIT MODE
+       */
       setForm({
-        title:
-          initialData.title ||
-          "",
-
-        type:
-          initialData.type ||
-          "expense",
-
-        amount:
-          initialData.amount ||
-          "",
-
-        category:
-          initialData.category ||
-          "",
-
+        title: initialData.title || "",
+        type: initialData.type || "expense",
+        amount: initialData.amount || "",
+        category: initialData.category || "",
         date:
-          initialData.date
-            ?.slice(0, 10) ||
-          new Date()
-            .toISOString()
-            .slice(0, 10),
-
-        note:
-          initialData.note ||
-          "",
+          (initialData.date && dateKey(initialData.date)) ||
+          localDateString(),
+        note: initialData.note || "",
+      });
+    } else {
+      /**
+       * CREATE MODE
+       */
+      setForm({
+        title: "",
+        type,
+        amount: "",
+        category: "",
+        date: localDateString(),
+        note: "",
       });
 
-      return;
+      setError("");
     }
-
-    /**
-     * CREATE MODE
-     */
-    setForm({
-      title: "",
-      type,
-      amount: "",
-      category: "",
-      date:
-        new Date()
-          .toISOString()
-          .slice(0, 10),
-      note: "",
-    });
-
-    setError("");
-  }, [
-    open,
-    initialData,
-    type,
-  ]);
+  }
 
   /* =========================================
      FIELD UPDATE

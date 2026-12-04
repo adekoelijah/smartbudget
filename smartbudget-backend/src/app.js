@@ -367,6 +367,7 @@ import crypto from "crypto";
 // ROUTES
 // =========================================================
 
+import allowedOrigins from "./config/allowedOrigins.js";
 import authRoutes from "./routes/authRoutes.js";
 import userRoutes from "./routes/userRoutes.js";
 import budgetRoutes from "./routes/budgetRoutes.js";
@@ -484,20 +485,6 @@ app.use(cookieParser());
 // =========================================================
 // CORS
 // =========================================================
-
-const allowedOrigins = (
-  process.env.CORS_ORIGINS ||
-  [
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-    "http://localhost:3000",
-    "https://nexatech-smartbudget.vercel.app",
-  ].join(",")
-)
-  .split(",")
-  .map((origin) => origin.trim())
-  .filter(Boolean);
-
 
 const corsOptions = {
   origin: (origin, callback) => {

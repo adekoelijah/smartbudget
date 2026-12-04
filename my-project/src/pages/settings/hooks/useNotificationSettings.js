@@ -60,41 +60,36 @@ const useNotificationSettings = () => {
   -----------------------------------------------
   */
 
-  const loadSettings = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
+  const requestSettings = useCallback(
+    () =>
+      notificationService
+        .getNotificationPreferences()
+        .then((response) => {
+          const clonedPreferences = clone(
+            response?.settings ?? DEFAULT_NOTIFICATION_SETTINGS
+          );
 
-      const response =
-        await notificationService.getNotificationPreferences();
+          setSettings(clonedPreferences);
+          setBaseline(clone(clonedPreferences));
+        })
+        .catch((error) => {
+          console.error("LOAD_NOTIFICATION_SETTINGS_ERROR:", error);
 
-      const preferences =
-        response?.settings ??
-        DEFAULT_NOTIFICATION_SETTINGS;
+          setError(
+            error?.response?.data?.message ||
+              error?.message ||
+              "Unable to load notification settings."
+          );
+        })
+        .finally(() => setLoading(false)),
+    []
+  );
 
-      const clonedPreferences =
-        clone(preferences);
-
-      setSettings(clonedPreferences);
-
-      setBaseline(
-        clone(clonedPreferences)
-      );
-    } catch (error) {
-      console.error(
-        "LOAD_NOTIFICATION_SETTINGS_ERROR:",
-        error
-      );
-
-      setError(
-        error?.response?.data?.message ||
-          error?.message ||
-          "Unable to load notification settings."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const loadSettings = useCallback(() => {
+    setLoading(true);
+    setError(null);
+    return requestSettings();
+  }, [requestSettings]);
 
   /*
   -----------------------------------------------
@@ -103,8 +98,8 @@ const useNotificationSettings = () => {
   */
 
   useEffect(() => {
-    loadSettings();
-  }, [loadSettings]);
+    requestSettings();
+  }, [requestSettings]);
 
   /*
   -----------------------------------------------
