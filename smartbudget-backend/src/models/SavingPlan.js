@@ -95,6 +95,13 @@ const toNumber = (value) => {
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
+// A rejected value is the caller's mistake, not a server error.
+const invalid = (message) =>
+  Object.assign(new Error(message), {
+    statusCode: 400,
+    code: "INVALID_SAVING_PLAN",
+  });
+
 const decimal = (value) => {
   return mongoose.Types.Decimal128.fromString(
     Number(value || 0).toFixed(2)
@@ -831,9 +838,14 @@ savingPlanSchema.virtual("daysRemaining").get(
 savingPlanSchema.pre(
   "validate",
   async function (next) {
+    // A plan must stay cancellable after its goal has been deleted.
+    if (!this.isNew && this.status === "cancelled") {
+      return next();
+    }
+
     if (!this.goal) {
       return next(
-        new Error("Savings goal is required")
+        invalid("Savings goal is required")
       );
     }
 
@@ -848,7 +860,7 @@ savingPlanSchema.pre(
 
     if (!goal) {
       return next(
-        new Error("Savings goal does not exist")
+        invalid("Savings goal does not exist")
       );
     }
 
@@ -857,7 +869,7 @@ savingPlanSchema.pre(
       goal.user.toString()
     ) {
       return next(
-        new Error(
+        invalid(
           "Saving plan and savings goal must belong to the same user"
         )
       );
@@ -867,7 +879,7 @@ savingPlanSchema.pre(
       goal.isDeleted
     ) {
       return next(
-        new Error(
+        invalid(
           "A saving plan cannot use a deleted savings goal"
         )
       );
@@ -880,7 +892,7 @@ savingPlanSchema.pre(
         this.savingAccount.toString()
     ) {
       return next(
-        new Error(
+        invalid(
           "Saving plan account must match the savings goal account"
         )
       );
@@ -915,7 +927,7 @@ savingPlanSchema.pre(
       ].includes(goal.status)
     ) {
       return next(
-        new Error(
+        invalid(
           `A plan cannot be active for a ${goal.status} savings goal`
         )
       );
@@ -939,7 +951,7 @@ savingPlanSchema.pre(
 
     if (target <= 0) {
       return next(
-        new Error(
+        invalid(
           "Saving plan target amount must be greater than zero"
         )
       );
@@ -947,7 +959,7 @@ savingPlanSchema.pre(
 
     if (starting > target) {
       return next(
-        new Error(
+        invalid(
           "Starting balance cannot exceed target amount"
         )
       );
@@ -972,7 +984,7 @@ savingPlanSchema.pre(
 
     if (Number.isNaN(targetDate.getTime())) {
       return next(
-        new Error("Invalid target date")
+        invalid("Invalid target date")
       );
     }
 
@@ -981,7 +993,7 @@ savingPlanSchema.pre(
       targetDate.getTime() < Date.now()
     ) {
       return next(
-        new Error(
+        invalid(
           "Target date cannot be in the past"
         )
       );
@@ -1016,7 +1028,7 @@ savingPlanSchema.pre(
       amount <= 0
     ) {
       return next(
-        new Error(
+        invalid(
           "Contribution amount is required for fixed amount plans"
         )
       );
@@ -1032,7 +1044,7 @@ savingPlanSchema.pre(
         percentage <= 0
       ) {
         return next(
-          new Error(
+          invalid(
             "Contribution percentage is required for percentage-based plans"
           )
         );
@@ -1044,7 +1056,7 @@ savingPlanSchema.pre(
       method !== "round_up"
     ) {
       return next(
-        new Error(
+        invalid(
           "Round-up plans must use the round_up contribution method"
         )
       );
@@ -1080,7 +1092,7 @@ savingPlanSchema.pre(
       maximum < minimum
     ) {
       return next(
-        new Error(
+        invalid(
           "Maximum contribution cannot be lower than minimum contribution"
         )
       );
@@ -1106,7 +1118,7 @@ savingPlanSchema.pre(
       !this.contribution?.dayOfWeek
     ) {
       return next(
-        new Error(
+        invalid(
           "Day of week is required for weekly and biweekly plans"
         )
       );
@@ -1119,7 +1131,7 @@ savingPlanSchema.pre(
       !this.contribution?.dayOfMonth
     ) {
       return next(
-        new Error(
+        invalid(
           "Day of month is required for monthly and quarterly plans"
         )
       );
@@ -1130,7 +1142,7 @@ savingPlanSchema.pre(
       !this.contribution?.customIntervalDays
     ) {
       return next(
-        new Error(
+        invalid(
           "Custom interval is required for custom contribution schedules"
         )
       );
@@ -1155,7 +1167,7 @@ savingPlanSchema.pre(
       !this.automation.schedule
     ) {
       return next(
-        new Error(
+        invalid(
           "Automated plans require an AutoSave or SavingSchedule"
         )
       );
@@ -1165,7 +1177,7 @@ savingPlanSchema.pre(
       this.contribution?.method === "manual"
     ) {
       return next(
-        new Error(
+        invalid(
           "Automated plans cannot use the manual contribution method"
         )
       );

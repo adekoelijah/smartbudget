@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { useEffect, useId, useRef } from "react";
+import { useId, useLayoutEffect, useRef } from "react";
 
 // The native modal dialog traps focus, closes on Escape and returns focus.
 // Mount it to open it.
@@ -7,7 +7,9 @@ const Dialog = ({ title, onClose, locked = false, children }) => {
   const ref = useRef(null);
   const titleId = useId();
 
-  useEffect(() => {
+  // A layout effect closes the dialog while it is still on the page, which is
+  // what lets the browser hand focus back to the button that opened it.
+  useLayoutEffect(() => {
     const dialog = ref.current;
     if (!dialog.open) dialog.showModal();
     return () => dialog.close();
