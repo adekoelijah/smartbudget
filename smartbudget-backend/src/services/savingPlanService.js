@@ -30,6 +30,13 @@ const CREATE_FIELDS = [
   "flexibility",
 ];
 
+// Status changes only through the lifecycle endpoints, and automation only
+// through its own endpoint, which checks ownership.
+const UPDATE_FIELDS = [
+  "name", "description", "planType", "contribution", "flexibility",
+  "savingAccount",
+];
+
 const pickPlanFields = (data) => {
   const picked = Object.fromEntries(
     CREATE_FIELDS.filter((field) => Object.hasOwn(data, field)).map(
@@ -597,13 +604,14 @@ export const createSavingPlan =
         session,
       });
 
-    const account =
-      await findUserSavingAccount({
-        userId,
-        accountId:
-          data.savingAccount,
-        session,
-      });
+    // An account is optional; the plan falls back to the goal's, if it has one.
+    const account = data.savingAccount
+      ? await findUserSavingAccount({
+          userId,
+          accountId: data.savingAccount,
+          session,
+        })
+      : null;
 
     await ensureNoDuplicatePlan({
       userId,
@@ -617,7 +625,7 @@ export const createSavingPlan =
     goal: goal._id,
 
       savingAccount:
-        account._id,
+        account?._id ?? goal.savingAccount ?? null,
 
       createdBy: userId,
 
@@ -818,31 +826,6 @@ export const updateSavingPlan =
       updates
     );
 
-    if (updates.goal) {
-      assertObjectId(
-        updates.goal,
-        "Saving goal ID"
-      );
-
-      if (
-        String(updates.goal) !==
-        String(plan.goal)
-      ) {
-        await findUserGoal({
-          userId,
-          goalId: updates.goal,
-          session,
-        });
-
-        await ensureNoDuplicatePlan({
-          userId,
-          goalId: updates.goal,
-          excludePlanId: plan._id,
-          session,
-        });
-      }
-    }
-
     if (updates.savingAccount) {
       await findUserSavingAccount({
         userId,
@@ -852,29 +835,16 @@ export const updateSavingPlan =
       });
     }
 
-    const protectedFields = new Set([
-      "_id",
-      "user",
-      "createdAt",
-      "updatedAt",
-      "version",
-      "progress",
-      "metrics",
-      "execution",
-      "completion",
-      "cancellation",
-      "pause",
-      "createdBy",
-    ]);
+    for (const field of UPDATE_FIELDS) {
+      if (!Object.hasOwn(updates, field)) continue;
 
-    for (
-      const [key, value]
-      of Object.entries(updates)
-    ) {
-      if (
-        !protectedFields.has(key)
-      ) {
-        plan[key] = value;
+      // Nested settings are merged, so what is not sent is kept.
+      if (["contribution", "flexibility"].includes(field)) {
+        for (const [key, value] of Object.entries(updates[field] ?? {})) {
+          plan.set(`${field}.${key}`, value);
+        }
+      } else {
+        plan[field] = updates[field];
       }
     }
 

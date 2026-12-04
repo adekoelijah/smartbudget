@@ -8,7 +8,7 @@ const CHART_MONTHS = 120;
 const CHART_POINTS = 24;
 
 // Saving plan frequencies expressed as payments per month.
-const PER_MONTH = Object.freeze({ daily: 365 / 12, weekly: 52 / 12, biweekly: 26 / 12, monthly: 1, quarterly: 1 / 3 });
+export const PER_MONTH = Object.freeze({ daily: 365 / 12, weekly: 52 / 12, biweekly: 26 / 12, monthly: 1, quarterly: 1 / 3 });
 
 // Decimal128 fields arrive as { $numberDecimal: "5000" }.
 export const toAmount = (value) => {

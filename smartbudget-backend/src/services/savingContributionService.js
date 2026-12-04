@@ -887,6 +887,45 @@ export const getContributionSummary =
   };
 
 /* =========================================================
+   CONTRIBUTION STATS BY GOAL
+========================================================= */
+
+// One query for every goal: Map of goal id to { count, lastCompletedAt }.
+export const getContributionStatsByGoal =
+  async (userId) => {
+    const rows =
+      await SavingContribution.aggregate([
+        {
+          $match: {
+            user: new mongoose.Types.ObjectId(
+              String(userId)
+            ),
+            status:
+              CONTRIBUTION_STATUS.COMPLETED,
+            // A reversal's ledger entry is not a save.
+            reversedContribution: null,
+          },
+        },
+        {
+          $group: {
+            _id: "$savingGoal",
+            count: { $sum: 1 },
+            lastCompletedAt: {
+              $max: "$completedAt",
+            },
+          },
+        },
+      ]);
+
+    return new Map(
+      rows.map(({ _id, ...stats }) => [
+        String(_id),
+        stats,
+      ])
+    );
+  };
+
+/* =========================================================
    REVERSE CONTRIBUTION
 ========================================================= */
 
