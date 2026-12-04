@@ -863,18 +863,46 @@ export const createSavingGoal =
     });
 
 
-export const getSavingGoals =
-  (params = {}) =>
-    request({
-      method:
-        HTTP_METHODS.GET,
-      endpoint:
-        SMART_SAVE_ENDPOINTS.goals,
-      params:
-        normalizeListQuery(
-          params
-        ),
-    });
+export const getSavingGoals = ({ signal, ...params } = {}) =>
+  request({
+    method: HTTP_METHODS.GET,
+    endpoint: SMART_SAVE_ENDPOINTS.goals,
+    params: normalizeListQuery(params),
+    signal,
+  });
+
+
+const goalEndpoint = (goalId, action = "") =>
+  `${SMART_SAVE_ENDPOINTS.goals}/${validateId(goalId, "Goal ID")}${action}`;
+
+
+export const updateSavingGoal = (goalId, payload) =>
+  request({
+    method: HTTP_METHODS.PATCH,
+    endpoint: goalEndpoint(goalId),
+    data: payload,
+  });
+
+
+export const deleteSavingGoal = (goalId) =>
+  request({
+    method: HTTP_METHODS.DELETE,
+    endpoint: goalEndpoint(goalId),
+  });
+
+
+export const pauseSavingGoal = (goalId) =>
+  request({
+    method: HTTP_METHODS.POST,
+    endpoint: goalEndpoint(goalId, "/pause"),
+  });
+
+
+export const resumeSavingGoal = (goalId) =>
+  request({
+    method: HTTP_METHODS.POST,
+    endpoint: goalEndpoint(goalId, "/resume"),
+  });
 
 
 export const getSavingGoal =
@@ -2025,6 +2053,10 @@ const smartSaveService = Object.freeze({
   createSavingGoal,
   getSavingGoals,
   getSavingGoal,
+  updateSavingGoal,
+  deleteSavingGoal,
+  pauseSavingGoal,
+  resumeSavingGoal,
   getSavingGoalSummary,
   getSavingGoalContributions,
   getSavingHistory,
