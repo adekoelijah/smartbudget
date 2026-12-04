@@ -71,6 +71,23 @@ describe("savings goal view rules", () => {
     expect(summary).toMatchObject({ overallProgress: 10, averageProgress: 50, totalRemaining: 900 });
   });
 
+  it("leaves cancelled and expired goals out of the totals", () => {
+    const summary = summarizeGoals([
+      goal({ targetAmount: 100, currentAmount: 40, remainingAmount: 60 }),
+      goal({ targetAmount: 500, remainingAmount: 500, status: "cancelled" }),
+      goal({ targetAmount: 900, remainingAmount: 900, status: "expired", currency: "USD" }),
+    ]);
+
+    expect(summary).toMatchObject({
+      total: 1,
+      excluded: 2,
+      isMixedCurrency: false,
+      totalTarget: 100,
+      totalSaved: 40,
+      totalRemaining: 60,
+    });
+  });
+
   it("does not add up different currencies", () => {
     const summary = summarizeGoals([goal(), goal({ currency: "USD" })]);
 

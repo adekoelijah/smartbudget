@@ -185,7 +185,10 @@ export const calculateEmergencyFundHealth = ({
   if (covered < 1) {
     return {
       health: EMERGENCY_FUND_HEALTH.CRITICAL,
-      status: EMERGENCY_FUND_STATUS.NOT_STARTED,
+      status:
+        covered > 0
+          ? EMERGENCY_FUND_STATUS.BUILDING
+          : EMERGENCY_FUND_STATUS.NOT_STARTED,
       score: 10,
       label: "Critical",
       message:
@@ -461,17 +464,13 @@ export const calculateEmergencyFundSnapshot = ({
       });
   }
 
+  // Unknown while something remains and nothing is being contributed.
   const remainingMonths =
-    Math.max(
-      targetAmount > 0
-        ? remainingAmount /
-            Math.max(
-              contribution,
-              1
-            )
-        : 0,
-      0
-    );
+    remainingAmount === 0
+      ? 0
+      : contribution > 0
+        ? Math.ceil(remainingAmount / contribution)
+        : null;
 
   return {
     currency,
@@ -492,10 +491,7 @@ export const calculateEmergencyFundSnapshot = ({
 
     monthsCovered,
 
-    remainingMonths:
-      Number(
-        remainingMonths.toFixed(2)
-      ),
+    remainingMonths,
 
     monthlyContribution:
       roundMoney(contribution),

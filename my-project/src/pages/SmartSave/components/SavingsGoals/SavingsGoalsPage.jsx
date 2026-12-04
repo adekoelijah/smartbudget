@@ -1,11 +1,11 @@
-import { useCallback, useMemo, useState } from "react";
+import { Info, Search } from "lucide-react";
+import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 
 import useSavingsGoals from "../../../../hooks/useSavingsGoals";
-
-import CreateSavingsGoalModal from "./CreateSavingsGoalModal";
 import DeleteSavingsGoalModal from "./DeleteSavingsGoalModal";
-import EditSavingsGoalModal from "./EditSavingsGoalModal";
 import GoalCard from "./GoalCard";
+import GoalFormModal from "./GoalFormModal";
 import {
   ErrorBanner,
   GoalGroup,
@@ -14,125 +14,102 @@ import {
   GoalsOverview,
   GoalsSkeleton,
 } from "./GoalsPageSections";
-import { groupGoals, summarizeGoals } from "./goalView";
+import { SORTS, findGoals, groupGoals, summarizeGoals } from "./goalView";
 
-// The API caps a page at 100. Must be a stable reference.
-const GOAL_FILTERS = Object.freeze({ limit: 100 });
+const CONTROL =
+  "min-h-11 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100";
 
-const SavingsGoalsPage = ({ onGoalSelect }) => {
-  const {
-    goals,
-    loading,
-    refreshing,
-    error: loadError,
-    refresh,
-    createGoal,
-    updateGoal,
-    deleteGoal,
-    pauseGoal,
-    resumeGoal,
-  } = useSavingsGoals(GOAL_FILTERS);
+const Toolbar = ({ query, sort, onChange }) => (
+  <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+    <label className="relative min-w-0 flex-1">
+      <span className="sr-only">Search goals</span>
+      <Search className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" aria-hidden="true" />
+      <input
+        type="search"
+        value={query}
+        onChange={(event) => onChange("q", event.target.value)}
+        placeholder="Search by name or category"
+        className={`${CONTROL} w-full pl-10 pr-3`}
+      />
+    </label>
+    <label className="flex items-center gap-2 text-sm text-slate-500">
+      Sort by
+      <select value={sort} onChange={(event) => onChange("sort", event.target.value)} className={`${CONTROL} flex-1 px-3`}>
+        {SORTS.map(({ id, label }) => (
+          <option key={id} value={id}>
+            {label}
+          </option>
+        ))}
+      </select>
+    </label>
+  </div>
+);
 
+const SavingsGoalsPage = () => {
+  const { goals, loading, loadError, busyId, reload, create, update, remove, setStatus } = useSavingsGoals();
+  // Search and sort live in the address bar, so reload and Back keep them.
+  const [params, setParams] = useSearchParams();
   // At most one dialog is open: { type: "create" | "edit" | "delete", goal? }
   const [dialog, setDialog] = useState(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [deleteError, setDeleteError] = useState(null);
   const [actionError, setActionError] = useState("");
-  const [busyGoalId, setBusyGoalId] = useState(null);
 
-  const summary = useMemo(() => summarizeGoals(goals), [goals]);
-  const groups = useMemo(() => groupGoals(goals), [goals]);
+  const query = params.get("q") ?? "";
+  const sort = SORTS.some(({ id }) => id === params.get("sort")) ? params.get("sort") : SORTS[0].id;
 
-  const openDialog = useCallback((type, goal) => {
+  const setFilter = (name, value) =>
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (value) next.set(name, value);
+        else next.delete(name);
+        return next;
+      },
+      { replace: true }
+    );
+
+  const openDialog = (type, goal) => {
     setActionError("");
-    setDeleteError(null);
     setDialog({ type, goal });
-  }, []);
-
-  const closeDialog = useCallback(() => setDialog(null), []);
-  const openCreate = useCallback(() => openDialog("create"), [openDialog]);
-  const openEdit = useCallback((goal) => openDialog("edit", goal), [openDialog]);
-  const openDelete = useCallback((goal) => openDialog("delete", goal), [openDialog]);
-
-  // Rejections propagate so the open modal can show them next to the form.
-  const submitAndClose = async (mutate) => {
-    setIsSubmitting(true);
-
-    try {
-      await mutate();
-      setDialog(null);
-    } finally {
-      setIsSubmitting(false);
-    }
   };
+  const closeDialog = () => setDialog(null);
 
-  const handleCreate = (payload) => submitAndClose(() => createGoal(payload));
-
-  const handleUpdate = (payload) => submitAndClose(() => updateGoal(dialog.goal.id, payload));
-
-  // The delete modal displays errors it is given instead of catching its own.
-  const handleDelete = async () => {
-    setDeleteError(null);
-
-    try {
-      await submitAndClose(() => deleteGoal(dialog.goal.id));
-    } catch (error) {
-      setDeleteError(error);
-    }
+  const changeStatus = (goal, action) => {
+    setActionError("");
+    setStatus(goal.id, action).catch((error) => setActionError(error.message));
   };
-
-  const changeStatus = useCallback(async (goal, mutate) => {
-    setActionError("");
-    setBusyGoalId(goal.id);
-
-    try {
-      await mutate(goal.id);
-    } catch (error) {
-      setActionError(error.message);
-    } finally {
-      setBusyGoalId(null);
-    }
-  }, []);
-
-  const handlePause = useCallback((goal) => changeStatus(goal, pauseGoal), [changeStatus, pauseGoal]);
-  const handleResume = useCallback(
-    (goal) => changeStatus(goal, resumeGoal),
-    [changeStatus, resumeGoal]
-  );
-
-  const handleRefresh = useCallback(() => {
-    setActionError("");
-    // The hook records the failure in `error`, which is rendered below.
-    refresh().catch(() => {});
-  }, [refresh]);
-
-  const hasGoals = goals.length > 0;
 
   const renderGoals = () => {
-    if (loading && !hasGoals) return <GoalsSkeleton />;
-    if (!hasGoals) return loadError ? null : <GoalsEmptyState onCreate={openCreate} />;
+    if (!goals) return loading ? <GoalsSkeleton /> : null;
+    if (goals.length === 0) return <GoalsEmptyState onCreate={() => openDialog("create")} />;
+
+    const groups = groupGoals(findGoals(goals, { query, sort }));
 
     return (
       <>
-        <GoalsOverview summary={summary} />
+        <GoalsOverview summary={summarizeGoals(goals)} />
+        <p className="mt-3 flex items-start gap-2 text-xs leading-5 text-slate-500">
+          <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          Saved amounts will update when contributions can be recorded, which is not available yet.
+        </p>
+        <Toolbar query={query} sort={sort} onChange={setFilter} />
+
+        {groups.length === 0 && (
+          <p role="status" className="mt-8 rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
+            No goals match your search.
+          </p>
+        )}
 
         {groups.map((group) => (
-          <GoalGroup
-            key={group.key}
-            id={`savings-goals-${group.key}`}
-            title={group.title}
-            count={group.goals.length}
-          >
+          <GoalGroup key={group.key} id={`savings-goals-${group.key}`} title={group.title} count={group.goals.length}>
             {group.goals.map((goal) => (
               <GoalCard
                 key={goal.id}
                 goal={goal}
-                isBusy={busyGoalId === goal.id}
-                onView={onGoalSelect}
-                onEdit={openEdit}
-                onDelete={openDelete}
-                onPause={handlePause}
-                onResume={handleResume}
+                isBusy={busyId === goal.id}
+                onEdit={(item) => openDialog("edit", item)}
+                onDelete={(item) => openDialog("delete", item)}
+                onPause={(item) => changeStatus(item, "pause")}
+                onResume={(item) => changeStatus(item, "resume")}
               />
             ))}
           </GoalGroup>
@@ -144,49 +121,21 @@ const SavingsGoalsPage = ({ onGoalSelect }) => {
   return (
     <div className="min-h-full bg-slate-50 px-4 py-6 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl">
-        <GoalsHeader
-          isRefreshing={loading || refreshing}
-          onRefresh={handleRefresh}
-          onCreate={openCreate}
-        />
+        <GoalsHeader isRefreshing={loading} onRefresh={reload} onCreate={() => openDialog("create")} />
 
         {actionError && <ErrorBanner title="Action could not be completed" message={actionError} />}
-
-        {loadError && (
-          <ErrorBanner
-            title="Unable to load savings goals"
-            message={loadError.message}
-            onRetry={handleRefresh}
-          />
-        )}
+        {loadError && <ErrorBanner title="Unable to load savings goals" message={loadError} onRetry={reload} />}
 
         {renderGoals()}
       </div>
 
-      {/* Modals mount only while open, so each opening starts with fresh state. */}
-      {dialog?.type === "create" && (
-        <CreateSavingsGoalModal open onClose={closeDialog} onSubmit={handleCreate} loading={isSubmitting} />
-      )}
-
+      {/* Dialogs mount only while open, so each opening starts fresh. */}
+      {dialog?.type === "create" && <GoalFormModal onClose={closeDialog} onSubmit={create} />}
       {dialog?.type === "edit" && (
-        <EditSavingsGoalModal
-          open
-          goal={dialog.goal}
-          onClose={closeDialog}
-          onSubmit={handleUpdate}
-          saving={isSubmitting}
-        />
+        <GoalFormModal goal={dialog.goal} onClose={closeDialog} onSubmit={(changes) => update(dialog.goal.id, changes)} />
       )}
-
       {dialog?.type === "delete" && (
-        <DeleteSavingsGoalModal
-          open
-          goal={dialog.goal}
-          error={deleteError}
-          onClose={closeDialog}
-          onConfirm={handleDelete}
-          loading={isSubmitting}
-        />
+        <DeleteSavingsGoalModal goal={dialog.goal} onClose={closeDialog} onConfirm={() => remove(dialog.goal.id)} />
       )}
     </div>
   );

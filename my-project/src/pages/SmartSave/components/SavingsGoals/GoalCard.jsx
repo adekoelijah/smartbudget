@@ -1,23 +1,25 @@
 import {
-  ArrowUpRight,
   CalendarDays,
-  Link2,
-  Link2Off,
+  Flag,
   Pause,
   Pencil,
   Play,
   Trash2,
+  TrendingUp,
 } from "lucide-react";
 import { memo } from "react";
+import { Link } from "react-router-dom";
 
 import { formatSavingsCurrency } from "../../../../utils/smartSave/savingsFormatters";
 import ProgressRing from "./ProgressRing";
 import {
   STATUS_STYLES,
+  categoryLabel,
   describeTimeRemaining,
   formatTargetDate,
   getDaysRemaining,
   getGoalActions,
+  neededPerMonth,
 } from "./goalView";
 
 const RING_COLORS = Object.freeze({
@@ -62,13 +64,15 @@ const ActionButton = ({ icon, label, goalName, onClick, disabled, hoverClassName
   );
 };
 
-const GoalCard = ({ goal, isBusy, onView, onEdit, onDelete, onPause, onResume }) => {
+const GoalCard = ({ goal, isBusy, onEdit, onDelete, onPause, onResume }) => {
   const { name, description, currency, status, progress, targetDate } = goal;
   const style = STATUS_STYLES[status] ?? STATUS_STYLES.active;
   const actions = getGoalActions(status);
   const daysRemaining = status === "completed" ? null : getDaysRemaining(targetDate);
   const title = name || "Savings goal";
   const money = (value) => formatSavingsCurrency(value, currency);
+  const monthly = neededPerMonth(goal);
+  const isUrgent = goal.priority === "high" || goal.priority === "critical";
 
   return (
     <article
@@ -94,9 +98,8 @@ const GoalCard = ({ goal, isBusy, onView, onEdit, onDelete, onPause, onResume })
                 {style.label}
               </span>
             </div>
-            <p className="mt-1 line-clamp-2 text-sm leading-5 text-slate-500">
-              {description || "Build toward your financial target."}
-            </p>
+            <p className="mt-1 text-xs font-medium text-slate-500">{categoryLabel(goal.category)}</p>
+            {description && <p className="mt-1 line-clamp-2 text-sm leading-5 text-slate-500">{description}</p>}
           </div>
         </div>
 
@@ -110,6 +113,13 @@ const GoalCard = ({ goal, isBusy, onView, onEdit, onDelete, onPause, onResume })
           </p>
         </div>
 
+        {monthly !== null && (
+          <p className="break-words rounded-xl bg-blue-50 px-3 py-2 text-sm text-blue-900">
+            <strong>{money(monthly)}</strong> a month to finish on time
+            {goal.plannedAmount > 0 && goal.frequency === "monthly" && <> · you plan {money(goal.plannedAmount)}</>}
+          </p>
+        )}
+
         <ul className="mt-auto flex flex-wrap gap-2">
           <Chip icon={CalendarDays} className="bg-slate-100 text-slate-700">
             {formatTargetDate(targetDate)}
@@ -121,13 +131,9 @@ const GoalCard = ({ goal, isBusy, onView, onEdit, onDelete, onPause, onResume })
                 : describeTimeRemaining(daysRemaining)}
             </li>
           )}
-          {goal.savingAccount ? (
-            <Chip icon={Link2} className="bg-emerald-50 text-emerald-700">
-              Account linked
-            </Chip>
-          ) : (
-            <Chip icon={Link2Off} className="bg-amber-50 text-amber-800">
-              No account linked
+          {isUrgent && (
+            <Chip icon={Flag} className="bg-orange-50 text-orange-800">
+              {goal.priority === "critical" ? "Critical" : "High"} priority
             </Chip>
           )}
         </ul>
@@ -174,15 +180,15 @@ const GoalCard = ({ goal, isBusy, onView, onEdit, onDelete, onPause, onResume })
             hoverClassName="hover:bg-red-50 hover:text-red-700"
           />
         )}
-        {onView && (
-          <button
-            type="button"
-            onClick={() => onView(goal)}
-            className="ml-auto inline-flex items-center gap-1.5 rounded-lg bg-slate-950 px-3 py-2 text-sm font-semibold text-white transition hover:bg-slate-800"
+        {status === "active" && (
+          <Link
+            to={`/app/smart-save/forecast?goal=${goal.id}`}
+            aria-label={`Forecast ${title}`}
+            className="ml-auto inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50"
           >
-            View goal
-            <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-          </button>
+            <TrendingUp className="h-4 w-4" aria-hidden="true" />
+            Forecast
+          </Link>
         )}
       </footer>
     </article>

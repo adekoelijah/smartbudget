@@ -1,7 +1,8 @@
 // Pure presentation rules for the savings goals page. Goals arrive already
 // normalized by useSavingsGoals.
 
-import { sumMoney } from "../../../../utils/money";
+import { subtractMoney, sumMoney } from "../../../../utils/money";
+import { localDay, requiredMonthly, toAmount } from "../SavingsForecast/forecast";
 
 const DAY_IN_MS = 24 * 60 * 60 * 1000;
 
@@ -83,7 +84,12 @@ export const groupGoals = (goals) => {
   })).filter((group) => group.goals.length > 0);
 };
 
-export const summarizeGoals = (goals) => {
+// Cancelled and expired goals are no longer being saved for, so they are left
+// out of the summary.
+const isClosed = (goal) => goal.status === "cancelled" || goal.status === "expired";
+
+export const summarizeGoals = (allGoals) => {
+  const goals = allGoals.filter((goal) => !isClosed(goal));
   const currencies = new Set(goals.map((goal) => goal.currency));
   // Amounts in different currencies cannot be added together.
   const isMixedCurrency = currencies.size > 1;
@@ -98,6 +104,7 @@ export const summarizeGoals = (goals) => {
 
   return {
     total: goals.length,
+    excluded: allGoals.length - goals.length,
     active: countWithStatus("active"),
     completed: countWithStatus("completed"),
     isMixedCurrency,
@@ -110,4 +117,76 @@ export const summarizeGoals = (goals) => {
     // currencies cannot be combined, so the per-goal average stands in.
     overallProgress: totalTarget > 0 ? Math.min(100, (totalSaved / totalTarget) * 100) : averageProgress,
   };
+};
+
+export const CATEGORIES = Object.freeze(
+  [
+    "personal", "emergency", "rent", "housing", "education", "healthcare", "transportation", "business",
+    "investment", "travel", "wedding", "family", "technology", "debt", "retirement", "other",
+  ].map((id) => ({ id, label: id[0].toUpperCase() + id.slice(1) }))
+);
+
+export const PRIORITIES = Object.freeze([
+  { id: "low", label: "Low" },
+  { id: "medium", label: "Medium" },
+  { id: "high", label: "High" },
+  { id: "critical", label: "Critical" },
+]);
+
+export const categoryLabel = (id) => CATEGORIES.find((category) => category.id === id)?.label ?? "Other";
+
+// One predictable shape for a goal as the API sends it.
+export const toGoal = (raw) => {
+  const targetAmount = toAmount(raw.targetAmount);
+  const currentAmount = toAmount(raw.currentAmount);
+
+  return {
+    id: String(raw._id ?? raw.id),
+    name: raw.name,
+    description: raw.description ?? "",
+    category: raw.category ?? "other",
+    priority: raw.priority ?? "medium",
+    status: raw.status ?? "active",
+    currency: raw.currency || "NGN",
+    targetAmount,
+    currentAmount,
+    remainingAmount: Math.max(subtractMoney(targetAmount, currentAmount), 0),
+    progress: targetAmount > 0 ? Math.min(100, (currentAmount / targetAmount) * 100) : 0,
+    targetDate: raw.targetDate ?? null,
+    plannedAmount: toAmount(raw.plannedContributionAmount),
+    frequency: raw.contributionFrequency || "monthly",
+  };
+};
+
+// What must be saved each month to finish on time, or null when not useful.
+export const neededPerMonth = (goal, now = new Date()) => {
+  if (goal.status !== "active" && goal.status !== "paused") return null;
+  if (goal.remainingAmount <= 0) return null;
+
+  return requiredMonthly(
+    { target: goal.targetAmount, saved: goal.currentAmount, targetDate: goal.targetDate },
+    localDay(now)
+  );
+};
+
+const PRIORITY_RANK = { critical: 0, high: 1, medium: 2, low: 3 };
+const dateRank = (goal) => Date.parse(goal.targetDate) || Number.MAX_SAFE_INTEGER;
+
+export const SORTS = Object.freeze([
+  { id: "date", label: "Target date", compare: (a, b) => dateRank(a) - dateRank(b) },
+  {
+    id: "priority",
+    label: "Priority",
+    compare: (a, b) => PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] || dateRank(a) - dateRank(b),
+  },
+  { id: "progress", label: "Closest to done", compare: (a, b) => b.progress - a.progress },
+]);
+
+export const findGoals = (goals, { query = "", sort = "date" } = {}) => {
+  const text = query.trim().toLowerCase();
+  const { compare } = SORTS.find((option) => option.id === sort) ?? SORTS[0];
+
+  return goals
+    .filter((goal) => `${goal.name} ${goal.description} ${categoryLabel(goal.category)}`.toLowerCase().includes(text))
+    .sort(compare);
 };

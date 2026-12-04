@@ -67,6 +67,9 @@ export const GoalsOverview = ({ summary }) => {
               ? "Totals are hidden because goals use different currencies. The ring shows average progress."
               : `of ${money(summary.totalTarget)} across your goals`}
           </p>
+          {summary.excluded > 0 && (
+            <p className="mt-1 text-xs text-slate-400">Cancelled and expired goals are not counted.</p>
+          )}
         </div>
       </div>
 

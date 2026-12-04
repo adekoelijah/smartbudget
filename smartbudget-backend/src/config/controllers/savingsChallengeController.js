@@ -326,128 +326,21 @@ export const createSavingsChallenge =
         await withTransaction(
           (session) =>
             savingsChallengeService.createSavingsChallenge(
+              // Only what a user may choose. Status, source, rewards,
+              // template flags and linked records keep their safe defaults.
               {
                 userId,
-
-                name:
-                  body.name,
-
-                slug:
-                  body.slug ?? null,
-
-                description:
-                  body.description ?? "",
-
-                challengeType:
-                  body.challengeType ??
-                  "fixed_amount",
-
-                difficulty:
-                  body.difficulty ??
-                  "beginner",
-
-                source:
-                  body.source ??
-                  "user",
-
-                visibility:
-                  body.visibility ??
-                  "private",
-
-                templateId:
-                  body.templateId ??
-                  null,
-
-                isTemplate:
-                  parseBoolean(
-                    body.isTemplate,
-                    false
-                  ),
-
-                currency:
-                  body.currency ??
-                  "NGN",
-
-                target:
-                  body.target,
-
-                frequency:
-                  body.frequency,
-
-                startDate:
-                  body.startDate,
-
-                endDate:
-                  body.endDate,
-
-                status:
-                  body.status ??
-                  "draft",
-
-                savingAccount:
-                  body.savingAccount ??
-                  null,
-
-                savingPlan:
-                  body.savingPlan ??
-                  null,
-
-                autoSaveEnabled:
-                  parseBoolean(
-                    body.autoSaveEnabled,
-                    false
-                  ),
-
-                autoSave:
-                  body.autoSave ??
-                  null,
-
-                participantCount:
-                  body.participantCount ??
-                  1,
-
-                allowEarlyCompletion:
-                  parseBoolean(
-                    body.allowEarlyCompletion,
-                    true
-                  ),
-
-                allowPartialContribution:
-                  parseBoolean(
-                    body.allowPartialContribution,
-                    true
-                  ),
-
-                allowOverContribution:
-                  parseBoolean(
-                    body.allowOverContribution,
-                    false
-                  ),
-
-                rolloverMissedContribution:
-                  parseBoolean(
-                    body.rolloverMissedContribution,
-                    false
-                  ),
-
-                notifyBeforeDue:
-                  parseBoolean(
-                    body.notifyBeforeDue,
-                    true
-                  ),
-
-                notificationDaysBefore:
-                  body.notificationDaysBefore ??
-                  1,
-
-                reward:
-                  body.reward ??
-                  {},
-
-                creationReference:
-                  body.creationReference ??
-                  getOperationReference(req),
-
+                name: body.name,
+                description: body.description ?? "",
+                challengeType: body.challengeType ?? "fixed_amount",
+                difficulty: body.difficulty ?? "beginner",
+                currency: body.currency ?? "NGN",
+                target: body.target,
+                frequency: body.frequency,
+                startDate: body.startDate,
+                endDate: body.endDate,
+                allowEarlyCompletion: parseBoolean(body.allowEarlyCompletion, true),
+                creationReference: body.creationReference ?? getOperationReference(req),
                 session,
               }
             )

@@ -1113,27 +1113,14 @@ export const updateSavingsChallenge =
 
     const allowedFields = [
       "name",
-      "slug",
       "description",
       "difficulty",
-      "visibility",
       "currency",
       "target",
       "frequency",
       "startDate",
       "endDate",
-      "savingAccount",
-      "savingPlan",
-      "autoSaveEnabled",
-      "autoSave",
-      "participantCount",
       "allowEarlyCompletion",
-      "allowPartialContribution",
-      "allowOverContribution",
-      "rolloverMissedContribution",
-      "notifyBeforeDue",
-      "notificationDaysBefore",
-      "reward",
     ];
 
     for (
@@ -1312,6 +1299,15 @@ export const activateSavingsChallenge =
         "Only draft or paused challenges can be activated",
         409,
         "INVALID_ACTIVATION"
+      );
+    }
+
+    // End dates are calendar days stored at UTC midnight, and are inclusive.
+    if (challenge.endDate.getTime() + 24 * 60 * 60 * 1000 <= Date.now()) {
+      throw new SavingsChallengeServiceError(
+        "This challenge has already ended",
+        409,
+        "CHALLENGE_ENDED"
       );
     }
 

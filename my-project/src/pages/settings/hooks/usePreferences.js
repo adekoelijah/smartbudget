@@ -370,6 +370,9 @@ const usePreferences = () => {
   */
 
   useEffect(() => {
+    // Set on every mount: StrictMode runs the cleanup once before remounting.
+    isMountedRef.current = true;
+
     return () => {
       isMountedRef.current = false;
     };

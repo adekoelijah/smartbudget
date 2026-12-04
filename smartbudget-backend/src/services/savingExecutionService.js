@@ -1450,7 +1450,7 @@ export const getSavingExecutionById =
           "name strategy frequency status"
         )
         .populate(
-          "contribution",
+          "savingContribution",
           "amount currency status completedAt"
         );
 
@@ -1563,7 +1563,7 @@ export const listSavingExecutions =
             "name strategy frequency"
           )
           .populate(
-            "contribution",
+            "savingContribution",
             "amount status completedAt"
           ),
 

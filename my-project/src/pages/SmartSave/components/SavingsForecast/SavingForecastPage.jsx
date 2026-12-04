@@ -1,1170 +1,135 @@
-import {
-  AlertCircle,
-  RefreshCw,
-  TrendingUp,
-} from "lucide-react";
-
-import {
-  memo,
-  useCallback,
-  useMemo,
-} from "react";
+import { AlertCircle, RefreshCw, TrendingUp } from "lucide-react";
+import { useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 
 import useSavingsForecast from "../../../../hooks/useSavingsForecast";
-
 import SavingsForecastSummary from "./SavingsForecastSummary";
-import SavingsProjectionChart from "./SavingsProjectionChart";
 import SavingsGoalForecast from "./SavingsGoalForecast";
-import SavingsForecastSkeleton from "./SavingsForecastSkeleton";
-import SavingsForecastEmptyState from "./SavingsForecastEmptyState";
-import SavingsForecastErrorState from "./SavingsForecastErrorState";
+import StatusBadge from "./StatusBadge";
+import { defaultMonthly, forecastGoal, localDay, toGoal } from "./forecast";
 
-import {
-  normalizeForecast,
-} from "../../../../utils/smartSave/savingsNormalizers";
+const BUTTON =
+  "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-50";
 
-/* =========================================================
-   CONSTANTS
-========================================================= */
-
-const DEFAULT_TITLE = "Savings Forecast";
-
-const DEFAULT_DESCRIPTION =
-  "See how your savings could grow over time and understand what it may take to reach your goals.";
-
-const DEFAULT_ERROR_MESSAGE =
-  "We couldn't load your savings forecast. Please try again.";
-
-const MAX_PROJECTION_POINTS = 365;
-
-/* =========================================================
-   SAFE VALUE HELPERS
-========================================================= */
-
-const isObject = (value) =>
-  value !== null &&
-  typeof value === "object" &&
-  !Array.isArray(value);
-
-const isMeaningful = (value) =>
-  value !== undefined &&
-  value !== null &&
-  value !== "";
-
-const firstDefined = (...values) =>
-  values.find(isMeaningful);
-
-/* =========================================================
-   ERROR NORMALIZATION
-========================================================= */
-
-const getErrorMessage = (error) => {
-  if (!error) {
-    return "";
-  }
-
-  if (typeof error === "string") {
-    const message = error.trim();
-
-    return (
-      message ||
-      DEFAULT_ERROR_MESSAGE
-    );
-  }
-
-  const message =
-    error?.response?.data?.message ??
-    error?.response?.data?.error ??
-    error?.data?.message ??
-    error?.data?.error ??
-    error?.message ??
-    error?.error;
-
-  if (
-    typeof message === "string" &&
-    message.trim()
-  ) {
-    return message.trim();
-  }
-
-  return DEFAULT_ERROR_MESSAGE;
-};
-
-/* =========================================================
-   FORECAST RESOLUTION
-========================================================= */
-
-/**
- * The rewritten useSavingsForecast hook exposes:
- *
- * - forecasts
- * - selectedForecast
- *
- * It does not expose:
- *
- * - forecast
- * - data
- * - refetch
- * - refreshing
- * - isRefreshing
- *
- * Therefore the page resolves its forecast exclusively
- * from the hook's canonical forecast collection or from
- * the explicitly supplied forecast prop.
- */
-
-const resolveForecast = ({
-  suppliedForecast,
-  selectedForecast,
-  forecasts,
-  goalId,
-}) => {
-  if (isObject(suppliedForecast)) {
-    return suppliedForecast;
-  }
-
-  if (isObject(selectedForecast)) {
-    return selectedForecast;
-  }
-
-  if (!Array.isArray(forecasts)) {
-    return null;
-  }
-
-  if (!goalId) {
-    return forecasts[0] || null;
-  }
-
-  return (
-    forecasts.find(
-      (item) =>
-        String(
-          item?.goalId ??
-            item?.goal?._id ??
-            item?.goal?.id
-        ) === String(goalId)
-    ) || null
-  );
-};
-
-/* =========================================================
-   FORECAST NORMALIZATION
-========================================================= */
-
-const safelyNormalizeForecast = (
-  rawForecast
-) => {
-  if (!isObject(rawForecast)) {
-    return null;
-  }
-
-  try {
-    const normalized =
-      normalizeForecast(
-        rawForecast
-      );
-
-    if (!isObject(normalized)) {
-      return null;
-    }
-
-    return normalized;
-  } catch (error) {
-    console.error(
-      "SMART_SAVE_FORECAST_NORMALIZATION_ERROR",
-      error
-    );
-
-    return null;
-  }
-};
-
-/* =========================================================
-   IDENTIFIER RESOLUTION
-========================================================= */
-
-const resolveGoalId = (
-  forecast,
-  fallback = null
-) =>
-  firstDefined(
-    forecast?.goalId,
-    forecast?.goal?._id,
-    forecast?.goal?.id,
-    fallback
-  ) ?? null;
-
-/* =========================================================
-   PROJECTION RESOLUTION
-========================================================= */
-
-const resolveProjectionData = (
-  forecast
-) => {
-  if (!isObject(forecast)) {
-    return [];
-  }
-
-  const candidates = [
-    forecast.projections,
-    forecast.projection,
-    forecast.timeline,
-    forecast.forecastPoints,
-    forecast.points,
-    forecast.series,
-  ];
-
-  const projection =
-    candidates.find(
-      Array.isArray
-    );
-
-  if (!projection) {
-    return [];
-  }
-
-  return projection
-    .filter(Boolean)
-    .slice(
-      0,
-      MAX_PROJECTION_POINTS
-    );
-};
-
-/* =========================================================
-   FORECAST VALIDATION
-========================================================= */
-
-const isUsableForecast = (
-  forecast
-) => {
-  if (!isObject(forecast)) {
-    return false;
-  }
-
-  const financialSignals = [
-    forecast.currentAmount,
-    forecast.currentBalance,
-    forecast.savedAmount,
-    forecast.targetAmount,
-    forecast.goalAmount,
-    forecast.projectedAmount,
-    forecast.projectedBalance,
-    forecast.forecastAmount,
-    forecast.monthlyContribution,
-    forecast.requiredContribution,
-    forecast.requiredAmount,
-    forecast.monthsToGoal,
-    forecast.daysRemaining,
-    forecast.projectedDate,
-    forecast.estimatedCompletionDate,
-  ];
-
-  return financialSignals.some(
-    isMeaningful
-  );
-};
-
-/* =========================================================
-   HEADER
-========================================================= */
-
-const ForecastHeader = memo(
-  ({
-    title,
-    description,
-    refreshing,
-    canRefresh,
-    onRefresh,
-  }) => (
-    <header
-      className="
-        flex flex-col sm:flex-row sm:justify-between sm:items-start
-        px-5 sm:px-6 py-5
-        border-slate-100 border-b
-        gap-4
-      "
-    >
-      <div
-        className="
-          flex items-start
-          min-w-0
-          gap-3
-        "
-      >
-        <div
-          className="
-            flex justify-center items-center
-            w-11 h-11
-            text-white
-            bg-slate-900
-            rounded-xl
-            shrink-0
-          "
-          aria-hidden="true"
-        >
-          <TrendingUp
-            size={19}
-            strokeWidth={2}
-          />
-        </div>
-
-        <div
-          className="
-            min-w-0
-          "
-        >
-          <h1
-            id="savings-forecast-title"
-            className="
-              font-bold text-slate-950 text-lg sm:text-xl tracking-tight
-            "
-          >
-            {title}
-          </h1>
-
-          {description ? (
-            <p
-              className="
-                max-w-2xl
-                mt-1
-                text-slate-500 text-sm leading-6
-              "
-            >
-              {description}
-            </p>
-          ) : null}
-        </div>
-      </div>
-
-      {canRefresh ? (
-        <button
-          type="button"
-          onClick={onRefresh}
-          disabled={refreshing}
-          className="
-            inline-flex justify-center items-center self-start
-            min-h-10
-            px-3.5
-            font-semibold text-slate-700 text-sm
-            bg-white hover:bg-slate-50
-            border border-slate-200 hover:border-slate-300 rounded-xl
-            focus:outline-none focus:ring-2 focus:ring-slate-400/30
-            disabled:opacity-50 shadow-sm transition
-            disabled:cursor-not-allowed
-            gap-2 shrink-0
-          "
-          aria-label={
-            refreshing
-              ? "Refreshing savings forecast"
-              : "Refresh savings forecast"
-          }
-        >
-          <RefreshCw
-            size={15}
-            className={
-              refreshing
-                ? "animate-spin"
-                : ""
-            }
-            aria-hidden="true"
-          />
-
-          <span
-            className="
-              hidden sm:inline
-            "
-          >
-            {refreshing
-              ? "Refreshing..."
-              : "Refresh"}
-          </span>
-        </button>
-      ) : null}
-    </header>
-  )
+const Loading = () => (
+  <div role="status" className="mt-6 animate-pulse space-y-4">
+    <span className="sr-only">Loading your forecast</span>
+    <div aria-hidden="true" className="h-24 rounded-2xl bg-slate-200" />
+    <div aria-hidden="true" className="h-96 rounded-3xl bg-slate-200" />
+  </div>
 );
 
-ForecastHeader.displayName =
-  "ForecastHeader";
+const LoadError = ({ message, onRetry }) => (
+  <div role="alert" className="mt-6 flex flex-wrap items-center gap-3 rounded-2xl border border-red-200 bg-red-50 p-4">
+    <AlertCircle className="h-5 w-5 shrink-0 text-red-600" aria-hidden="true" />
+    <p className="min-w-0 flex-1 text-sm text-red-800">{message}</p>
+    <button type="button" onClick={onRetry} className={BUTTON}>Try again</button>
+  </div>
+);
 
-/* =========================================================
-   REFRESH WARNING
-========================================================= */
+const Empty = () => (
+  <section className="mt-6 rounded-3xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
+    <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-blue-50 text-blue-600">
+      <TrendingUp className="h-7 w-7" aria-hidden="true" />
+    </div>
+    <h2 className="mt-5 text-xl font-bold text-slate-950">Nothing to forecast yet</h2>
+    <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">
+      Create a savings goal with a target date to see when you could reach it.
+    </p>
+    <Link to="/app/smart-save/goals" className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-blue-600 px-5 text-sm font-bold text-white hover:bg-blue-700">
+      Go to goals
+    </Link>
+  </section>
+);
 
-const ForecastRefreshWarning = memo(
-  ({
-    message,
-    refreshing,
-    canRefresh,
-    onRetry,
-  }) => {
-    if (!message) {
-      return null;
-    }
-
-    return (
-      <div
-        className="
-          flex items-start
-          mx-5 sm:mx-6 mt-4 p-3.5
-          bg-amber-50
-          border border-amber-200 rounded-xl
-          gap-3
-        "
-        role="status"
-        aria-live="polite"
+// A dropdown on small screens, a list beside the forecast on large ones.
+const GoalPicker = ({ goals, today, selected, onSelect }) => (
+  <nav aria-label="Choose a goal" className="min-w-0">
+    <label className="block lg:hidden">
+      <span className="text-sm font-semibold text-slate-800">Goal</span>
+      <select
+        value={selected}
+        onChange={(event) => onSelect(event.target.value)}
+        className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900"
       >
-        <div
-          className="
-            flex justify-center items-center
-            w-8 h-8
-            text-amber-700
-            bg-amber-100
-            rounded-lg
-            shrink-0
-          "
-        >
-          <AlertCircle
-            size={16}
-            aria-hidden="true"
-          />
-        </div>
+        {goals.map((goal) => (
+          <option key={goal.id} value={goal.id}>{goal.name}</option>
+        ))}
+      </select>
+    </label>
 
-        <div
-          className="
-            flex-1
-            min-w-0
-          "
-        >
-          <p
-            className="
-              font-semibold text-amber-900 text-sm
-            "
-          >
-            Forecast update failed
-          </p>
-
-          <p
-            className="
-              mt-0.5
-              text-amber-700 text-xs leading-5
-            "
-          >
-            Your previous forecast is
-            still displayed.{" "}
-            {message}
-          </p>
-        </div>
-
-        {canRefresh ? (
+    <ul className="hidden space-y-2 lg:block">
+      {goals.map((goal) => (
+        <li key={goal.id}>
           <button
             type="button"
-            onClick={onRetry}
-            disabled={refreshing}
-            className="
-              self-start
-              font-semibold text-amber-800 text-xs underline underline-offset-2
-              disabled:opacity-50
-              disabled:cursor-not-allowed
-              shrink-0
-            "
+            aria-current={goal.id === selected ? "true" : undefined}
+            onClick={() => onSelect(goal.id)}
+            className={`flex w-full items-center justify-between gap-3 rounded-2xl border bg-white p-4 text-left transition focus-visible:outline-2 focus-visible:outline-blue-600 ${
+              goal.id === selected ? "border-blue-600 ring-1 ring-blue-600" : "border-slate-200 hover:border-slate-300"
+            }`}
           >
-            {refreshing
-              ? "Retrying..."
-              : "Retry"}
+            <span className="min-w-0 truncate text-sm font-bold text-slate-900">{goal.name}</span>
+            <StatusBadge status={forecastGoal(goal, defaultMonthly(goal, today), today).status} />
           </button>
-        ) : null}
-      </div>
-    );
-  }
+        </li>
+      ))}
+    </ul>
+  </nav>
 );
 
-ForecastRefreshWarning.displayName =
-  "ForecastRefreshWarning";
+const SavingForecastPage = () => {
+  const { data, loading, error, reload } = useSavingsForecast();
+  const [params, setParams] = useSearchParams();
+  // Fixed for the visit, so figures cannot shift between renders.
+  const [today] = useState(() => localDay(new Date()));
 
-/* =========================================================
-   REFRESH STATUS
-========================================================= */
+  const goals = data ? data.goals.map((goal) => toGoal(goal, data.plans)) : [];
+  const selected = goals.find(({ id }) => id === params.get("goal")) ?? goals[0];
 
-const ForecastRefreshStatus = memo(
-  ({ refreshing }) => {
-    if (!refreshing) {
-      return null;
-    }
-
-    return (
-      <div
-        className="
-          flex justify-center items-center
-          pt-1
-          text-slate-400 text-xs
-          gap-2
-        "
-        role="status"
-        aria-live="polite"
-      >
-        <RefreshCw
-          size={13}
-          className="
-            animate-spin
-          "
-          aria-hidden="true"
-        /
-        >
-
-        Updating your savings
-        forecast...
-      </div>
-    );
-  }
-);
-
-ForecastRefreshStatus.displayName =
-  "ForecastRefreshStatus";
-
-/* =========================================================
-   DATA STATUS
-========================================================= */
-
-const ForecastDataStatus = memo(
-  ({
-    projectionCount,
-    refreshing,
-  }) => {
-    if (
-      refreshing ||
-      projectionCount <= 0
-    ) {
-      return null;
-    }
+  const renderContent = () => {
+    if (!data) return loading ? <Loading /> : <LoadError message={error} onRetry={reload} />;
 
     return (
-      <div
-        className="
-          flex justify-between items-center
-          pt-2
-          text-slate-400 text-xs
-        "
-      >
-        <span>
-          Projection updated from
-          your current savings data.
-        </span>
-
-        <span
-          className="
-            hidden sm:inline
-          "
-        >
-          {projectionCount}{" "}
-          {projectionCount === 1
-            ? "projection"
-            : "projections"}
-        </span>
-      </div>
+      <>
+        {error && <LoadError message={`These figures may be out of date. ${error}`} onRetry={reload} />}
+        {data.plansFailed && (
+          <p role="status" className="mt-4 text-xs text-amber-800">
+            Your saving plans could not be loaded, so plan amounts are missing.
+          </p>
+        )}
+        {!selected ? (
+          <Empty />
+        ) : (
+          <>
+            <SavingsForecastSummary goals={goals} today={today} />
+            <div className="mt-6 grid items-start gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
+              <GoalPicker goals={goals} today={today} selected={selected.id} onSelect={(goal) => setParams({ goal })} />
+              <SavingsGoalForecast key={selected.id} goal={selected} today={today} />
+            </div>
+          </>
+        )}
+      </>
     );
-  }
-);
-
-ForecastDataStatus.displayName =
-  "ForecastDataStatus";
-
-/* =========================================================
-   PROJECTION FALLBACK
-========================================================= */
-
-const ProjectionUnavailable = memo(
-  () => (
-    <div
-      className="
-        flex items-start
-        p-4
-        bg-slate-50
-        border border-slate-200 rounded-xl
-        gap-3
-      "
-    >
-      <div
-        className="
-          flex justify-center items-center
-          w-8 h-8
-          text-slate-500
-          bg-white
-          border border-slate-200 rounded-lg
-          shrink-0
-        "
-        aria-hidden="true"
-      >
-        <TrendingUp size={16} />
-      </div>
-
-      <div>
-        <p
-          className="
-            font-semibold text-slate-800 text-sm
-          "
-        >
-          Projection data is not
-          available yet
-        </p>
-
-        <p
-          className="
-            mt-1
-            text-slate-500 text-xs leading-5
-          "
-        >
-          Your current forecast is
-          available, but there isn't
-          enough projection data to
-          display the growth chart yet.
-        </p>
-      </div>
-    </div>
-  )
-);
-
-ProjectionUnavailable.displayName =
-  "ProjectionUnavailable";
-
-/* =========================================================
-   MAIN PAGE
-========================================================= */
-
-const SavingForecastPage = ({
-  goalId = null,
-  planId = null,
-  forecast: suppliedForecast = null,
-  title = DEFAULT_TITLE,
-  description = DEFAULT_DESCRIPTION,
-  className = "",
-  showRefresh = true,
-  showSummary = true,
-  showGoalForecast = true,
-  showProjectionChart = true,
-  onViewGoal,
-}) => {
-  /* =======================================================
-     FORECAST HOOK
-  ======================================================= */
-
-  const {
-    forecasts,
-    selectedForecast,
-    loading,
-    isLoading,
-    errors,
-    error,
-    refresh,
-  } = useSavingsForecast({
-    goalId,
-    autoFetch: !suppliedForecast,
-  });
-
-  /* =======================================================
-     REFRESH STATE
-  ======================================================= */
-
-  const isRefreshingForecast =
-    Boolean(
-      loading?.goals ||
-      loading?.plans
-    );
-
-  /* =======================================================
-     RAW FORECAST
-  ======================================================= */
-
-  const rawForecast = useMemo(
-    () =>
-      resolveForecast({
-        suppliedForecast,
-        selectedForecast,
-        forecasts,
-        goalId,
-      }),
-    [
-      suppliedForecast,
-      selectedForecast,
-      forecasts,
-      goalId,
-    ]
-  );
-
-  /* =======================================================
-     NORMALIZED FORECAST
-  ======================================================= */
-
-  const normalizedForecast =
-    useMemo(
-      () =>
-        safelyNormalizeForecast(
-          rawForecast
-        ),
-      [rawForecast]
-    );
-
-  /*
-   * normalizeForecast() may return null
-   * if the backend response is malformed.
-   */
-  const forecast =
-    normalizedForecast;
-
-/* =======================================================
-   FORECAST VALIDATION
-======================================================= */
-
-  const hasForecast =
-    isUsableForecast(
-      forecast
-    );
-
-/* =======================================================
-   PROJECTION DATA
-======================================================= */
-
-  const projectionData =
-    useMemo(
-      () =>
-        resolveProjectionData(
-          forecast
-        ),
-      [forecast]
-    );
-
-  const hasProjectionData =
-    projectionData.length > 0;
-
-/* =======================================================
-   GOAL ID
-======================================================= */
-
-  const resolvedGoalId =
-    useMemo(
-      () =>
-        resolveGoalId(
-          forecast,
-          goalId
-        ),
-      [
-        forecast,
-        goalId,
-      ]
-    );
-
-/* =======================================================
-   ERROR
-======================================================= */
-
-  const errorMessage =
-    useMemo(
-      () =>
-        getErrorMessage(
-          error
-        ),
-      [error]
-    );
-
-  /*
-   * `errors` is intentionally read here because the hook
-   * exposes field-level errors.
-   *
-   * We do not need to call fetchGoals/fetchPlans manually.
-   */
-  const hasRequestError =
-    Boolean(
-      error ||
-      errors?.goals ||
-      errors?.plans
-    );
-
-/* =======================================================
-   INITIAL LOADING
-======================================================= */
-
-  const showInitialLoading =
-    Boolean(
-      isLoading &&
-      !hasForecast
-    );
-
-/* =======================================================
-   INITIAL ERROR
-======================================================= */
-
-  const showInitialError =
-    Boolean(
-      hasRequestError &&
-      !isLoading &&
-      !hasForecast
-    );
-
-/* =======================================================
-   EMPTY
-======================================================= */
-
-  const showEmpty =
-    Boolean(
-      !isLoading &&
-      !hasRequestError &&
-      !hasForecast
-    );
-
-/* =======================================================
-   REFRESH CAPABILITY
-======================================================= */
-
-  const canRefresh =
-    Boolean(
-      !suppliedForecast &&
-      typeof refresh ===
-        "function"
-    );
-
-/* =======================================================
-   REFRESH HANDLER
-======================================================= */
-
-  const handleRefresh =
-    useCallback(
-      async () => {
-        if (!canRefresh) {
-          return;
-        }
-
-        try {
-          await refresh();
-        } catch (refreshError) {
-          console.error(
-            "SMART_SAVE_FORECAST_REFRESH_ERROR",
-            refreshError
-          );
-        }
-      },
-      [
-        canRefresh,
-        refresh,
-      ]
-    );
-
-/* =======================================================
-   GOAL NAVIGATION
-======================================================= */
-
-  const handleViewGoal =
-    useCallback(() => {
-      if (
-        typeof onViewGoal !==
-          "function" ||
-        !resolvedGoalId
-      ) {
-        return;
-      }
-
-      onViewGoal(
-        resolvedGoalId,
-        forecast
-      );
-    }, [
-      onViewGoal,
-      resolvedGoalId,
-      forecast,
-    ]);
-
-/* =======================================================
-   SHELL CLASS
-======================================================= */
-
-  const shellClassName = `
-    w-full
-    overflow-hidden
-    rounded-2xl
-    border border-slate-200
-    bg-white
-    shadow-sm
-    ${className}
-  `;
-
-/* =======================================================
-   INITIAL LOADING
-======================================================= */
-
-  if (showInitialLoading) {
-    return (
-      <section
-        className={shellClassName}
-        aria-labelledby="savings-forecast-title"
-        aria-busy="true"
-      >
-        <ForecastHeader
-          title={title}
-          description={description}
-          refreshing={false}
-          canRefresh={false}
-        />
-
-        <div
-          className="
-            p-5 sm:p-6
-          "
-        >
-          <SavingsForecastSkeleton />
-        </div>
-      </section>
-    );
-  }
-
-/* =======================================================
-   INITIAL ERROR
-======================================================= */
-
-  if (showInitialError) {
-    return (
-      <section
-        className={shellClassName}
-        aria-labelledby="savings-forecast-title"
-      >
-        <ForecastHeader
-          title={title}
-          description={description}
-          refreshing={false}
-          canRefresh={false}
-        />
-
-        <div
-          className="
-            p-5 sm:p-6
-          "
-        >
-          <SavingsForecastErrorState
-            message={
-              errorMessage ||
-              DEFAULT_ERROR_MESSAGE
-            }
-            onRetry={
-              canRefresh
-                ? handleRefresh
-                : undefined
-            }
-            retrying={
-              isRefreshingForecast
-            }
-          />
-        </div>
-      </section>
-    );
-  }
-
-/* =======================================================
-   EMPTY
-======================================================= */
-
-  if (showEmpty) {
-    return (
-      <section
-        className={shellClassName}
-        aria-labelledby="savings-forecast-title"
-      >
-        <ForecastHeader
-          title={title}
-          description={description}
-          refreshing={
-            isRefreshingForecast
-          }
-          canRefresh={
-            showRefresh &&
-            canRefresh
-          }
-          onRefresh={
-            handleRefresh
-          }
-        />
-
-        <div
-          className="
-            p-5 sm:p-6
-          "
-        >
-          <SavingsForecastEmptyState
-            onRetry={
-              canRefresh
-                ? handleRefresh
-                : undefined
-            }
-            isRefreshing={
-              isRefreshingForecast
-            }
-          />
-        </div>
-      </section>
-    );
-  }
-
-/* =======================================================
-   MAIN CONTENT
-======================================================= */
+  };
 
   return (
-    <section
-      className={shellClassName}
-      aria-labelledby="savings-forecast-title"
-      aria-busy={
-        isRefreshingForecast
-      }
-    >
-      {/* =================================================
-          HEADER
-      ================================================= */}
-
-      <ForecastHeader
-        title={title}
-        description={description}
-        refreshing={
-          isRefreshingForecast
-        }
-        canRefresh={
-          showRefresh &&
-          canRefresh
-        }
-        onRefresh={
-          handleRefresh
-        }
-      />
-
-      {/* =================================================
-          REFRESH ERROR
-      ================================================= */}
-
-      {hasRequestError &&
-      hasForecast ? (
-        <ForecastRefreshWarning
-          message={
-            errorMessage ||
-            DEFAULT_ERROR_MESSAGE
-          }
-          refreshing={
-            isRefreshingForecast
-          }
-          canRefresh={
-            canRefresh
-          }
-          onRetry={
-            handleRefresh
-          }
-        />
-      ) : null}
-
-      {/* =================================================
-          CONTENT
-      ================================================= */}
-
-      <div
-        className="
-          space-y-6 p-5 sm:p-6
-        "
-      >
-        {/* ===============================================
-            SUMMARY
-        =============================================== */}
-
-        {showSummary ? (
-          <section
-            aria-label="Savings forecast summary"
-          >
-            <SavingsForecastSummary
-              forecast={forecast}
-            />
-          </section>
-        ) : null}
-
-        {/* ===============================================
-            GOAL FORECAST
-        =============================================== */}
-
-        {showGoalForecast ? (
-          <section
-            aria-label="Savings goal forecast"
-          >
-            <SavingsGoalForecast
-              forecast={forecast}
-              goalId={resolvedGoalId}
-              onViewGoal={
-                typeof onViewGoal ===
-                "function"
-                  ? handleViewGoal
-                  : undefined
-              }
-            />
-          </section>
-        ) : null}
-
-        {/* ===============================================
-            PROJECTION CHART
-        =============================================== */}
-
-        {showProjectionChart &&
-        hasProjectionData ? (
-          <section
-            aria-label="Savings projection"
-          >
-            <SavingsProjectionChart
-              forecast={forecast}
-              goalId={resolvedGoalId}
-              planId={planId}
-            />
-          </section>
-        ) : null}
-
-        {/* ===============================================
-            NO PROJECTION FALLBACK
-        =============================================== */}
-
-        {showProjectionChart &&
-        hasForecast &&
-        !hasProjectionData ? (
-          <ProjectionUnavailable />
-        ) : null}
-
-        {/* ===============================================
-            DATA STATUS
-        =============================================== */}
-
-        <ForecastDataStatus
-          projectionCount={
-            projectionData.length
-          }
-          refreshing={
-            isRefreshingForecast
-          }
-        />
-
-        {/* ===============================================
-            REFRESH STATUS
-        =============================================== */}
-
-        <ForecastRefreshStatus
-          refreshing={
-            isRefreshingForecast
-          }
-        />
+    <div className="min-h-full bg-slate-50 px-4 py-6 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-6xl">
+        <header className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl">Savings forecast</h1>
+            <p className="mt-1 text-sm text-slate-500">See when you could reach each active goal, and what it takes.</p>
+          </div>
+          <button type="button" onClick={reload} disabled={loading} className={BUTTON}>
+            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
+            Refresh
+          </button>
+        </header>
+        {renderContent()}
       </div>
-    </section>
+    </div>
   );
 };
 
-/* =========================================================
-   DISPLAY NAME
-========================================================= */
-
-SavingForecastPage.displayName =
-  "SavingForecastPage";
-
-/* =========================================================
-   EXPORT
-========================================================= */
-
-export default memo(
-  SavingForecastPage
-);
+export default SavingForecastPage;

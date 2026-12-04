@@ -1,4 +1,5 @@
 import { roundMoney, subtractMoney } from "../utils/money.js";
+import { MAX_AMOUNT, isValidAmount } from "../utils/money.js";
 import mongoose from "mongoose";
 
 import SavingGoal from "../models/SavingsGoal.js";
@@ -12,6 +13,7 @@ const { Types } = mongoose;
 const DEFAULT_PAGE = 1;
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 100;
+const SUPPORTED_CURRENCIES = ["NGN", "USD", "GBP", "EUR"];
 
 const VALID_SORT_FIELDS = [
   "createdAt",
@@ -179,6 +181,14 @@ const normalizeAmount = (
     );
   }
 
+  if (amount > MAX_AMOUNT || (amount > 0 && !isValidAmount(amount))) {
+    throw createError(
+      `${fieldName} is too large or has more than 2 decimal places`,
+      400,
+      "INVALID_AMOUNT"
+    );
+  }
+
   if (
     allowZero
       ? amount < 0
@@ -196,6 +206,20 @@ const normalizeAmount = (
   }
 
   return amount;
+};
+
+const normalizeCurrency = (value) => {
+  const currency = String(value || "NGN").trim().toUpperCase();
+
+  if (!SUPPORTED_CURRENCIES.includes(currency)) {
+    throw createError(
+      `Currency must be one of: ${SUPPORTED_CURRENCIES.join(", ")}`,
+      400,
+      "INVALID_CURRENCY"
+    );
+  }
+
+  return currency;
 };
 
 const sanitizeUpdatePayload = (payload = {}) => {
@@ -323,7 +347,9 @@ export const getSavingGoals = async ({
   if (search) {
     const safeSearch = String(search)
       .trim()
-      .slice(0, 100);
+      .slice(0, 100)
+      // Matched as text, never as a pattern.
+      .replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
     if (safeSearch) {
       filter.$or = [
@@ -428,8 +454,7 @@ export const createSavingGoal = async ({
         { allowZero: false }
       ),
 
-    currency:
-      data.currency || "NGN",
+    currency: normalizeCurrency(data.currency),
 
     startDate:
       normalizeDate(
@@ -672,6 +697,31 @@ export const updateSavingGoal = async ({
    * Validate date relationships using the
    * resulting values, not only the incoming payload.
    */
+  if (Object.prototype.hasOwnProperty.call(updates, "currency")) {
+    updates.currency = normalizeCurrency(updates.currency);
+
+    // Changing the label would silently change what the saved money is worth.
+    if (updates.currency !== goal.currency && Number(goal.currentAmount || 0) > 0) {
+      throw createError(
+        "The currency cannot change once money has been saved",
+        409,
+        "CURRENCY_LOCKED"
+      );
+    }
+  }
+
+  if (
+    updates.targetDate &&
+    updates.targetDate.getTime() !== goal.targetDate?.getTime() &&
+    updates.targetDate.getTime() <= Date.now()
+  ) {
+    throw createError(
+      "Target date must be in the future",
+      400,
+      "INVALID_TARGET_DATE"
+    );
+  }
+
   const resultingStartDate =
     updates.startDate ??
     goal.startDate;
