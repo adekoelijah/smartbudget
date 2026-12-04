@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Lightbulb,
   Menu,
+  ShieldCheck,
   Target,
   Trophy,
   TrendingUp,
@@ -35,6 +36,7 @@ const SMART_SAVE_ROUTES = Object.freeze({
   FORECAST: "/app/smart-save/forecast",
   INSIGHTS: "/app/smart-save/insights",
   STRATEGIES: "/app/smart-save/strategies",
+  EMERGENCY_FUND: "/app/smart-save/emergency-fund",
 });
 
 /* =========================================================
@@ -105,6 +107,14 @@ const SMART_SAVE_NAVIGATION = Object.freeze([
     path: SMART_SAVE_ROUTES.STRATEGIES,
     icon: Zap,
   }),
+
+  Object.freeze({
+    id: "emergency-fund",
+    label: "Emergency",
+    description: "Plan your emergency fund",
+    path: SMART_SAVE_ROUTES.EMERGENCY_FUND,
+    icon: ShieldCheck,
+  }),
 ]);
 
 /* =========================================================
@@ -145,7 +155,7 @@ const DesktopNavigationItem = ({
     <NavLink
       to={item.path}
       end={item.path === SMART_SAVE_ROUTES.OVERVIEW}
-      className={`group relative inline-flex items-center gap-2 min-h-10 px-3 rounded-lg text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 ${
+      className={`group relative inline-flex items-center gap-2 min-h-10 px-2.5 rounded-lg text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 ${
         isActive
           ? "bg-slate-900 text-white"
           : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
@@ -154,6 +164,7 @@ const DesktopNavigationItem = ({
       title={item.description}
     >
       <Icon
+        className="hidden 2xl:block"
         size={16}
         strokeWidth={2}
         aria-hidden="true"
