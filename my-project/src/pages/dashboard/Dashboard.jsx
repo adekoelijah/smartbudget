@@ -201,7 +201,7 @@ const Dashboard = () => {
   const [
     refreshing,
     setRefreshing,
-  ] = useState(false);
+  ] = useState(true);
 
   /* ==========================================================
      TRANSACTION MODAL
@@ -255,66 +255,51 @@ const Dashboard = () => {
      LOAD TRANSACTIONS
   ========================================================== */
 
-  const loadTransactions =
-    useCallback(
-      async ({
-        silent = false,
-      } = {}) => {
-        if (!silent) {
-          setRefreshing(true);
-        }
+  // State is only set once the request settles, so this is safe to call from an effect.
+  const requestTransactions = useCallback(
+    ({ silent = false } = {}) =>
+      getTransactions()
+        .then((response) => {
+          const normalized = normalizeTransactions(response);
 
-        try {
-          const response =
-            await getTransactions();
+          setTransactions(normalized);
+          setLastSync(new Date());
 
-          const normalized =
-            normalizeTransactions(
-              response
-            );
+          return { success: true, transactions: normalized };
+        })
+        .catch((error) => {
+          console.error("DASHBOARD_LOAD_ERROR:", error);
 
-          setTransactions(
-            normalized
-          );
-
-          setLastSync(
-            new Date()
-          );
-
-          return {
-            success: true,
-            transactions:
-              normalized,
-          };
-        } catch (error) {
-          console.error(
-            "DASHBOARD_LOAD_ERROR:",
-            error
-          );
-
-          return {
-            success: false,
-            transactions: [],
-            error,
-          };
-        } finally {
+          return { success: false, transactions: [], error };
+        })
+        .finally(() => {
           setLoading(false);
 
           if (!silent) {
             setRefreshing(false);
           }
-        }
-      },
-      []
-    );
+        }),
+    []
+  );
+
+  const loadTransactions = useCallback(
+    (options = {}) => {
+      if (!options.silent) {
+        setRefreshing(true);
+      }
+
+      return requestTransactions(options);
+    },
+    [requestTransactions]
+  );
 
   /* ==========================================================
      INITIAL TRANSACTION LOAD
   ========================================================== */
 
   useEffect(() => {
-    loadTransactions();
-  }, [loadTransactions]);
+    requestTransactions();
+  }, [requestTransactions]);
 
   /* ==========================================================
      ONLINE / OFFLINE LISTENERS

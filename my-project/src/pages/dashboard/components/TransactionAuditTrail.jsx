@@ -1,6 +1,6 @@
 
 
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState } from "react";
 import {
   Search,
   ArrowUpRight,
@@ -101,11 +101,9 @@ const TransactionAuditTrail = ({
   /* =========================
      AUTO FIX PAGE
   ========================= */
-  useEffect(() => {
-    if (page > totalPages) {
-      setPage(1);
-    }
-  }, [page, totalPages]);
+  if (page > totalPages && page !== 1) {
+    setPage(1);
+  }
 
   return (
     <div className="bg-white border border-slate-200 rounded-3xl shadow-sm overflow-hidden">

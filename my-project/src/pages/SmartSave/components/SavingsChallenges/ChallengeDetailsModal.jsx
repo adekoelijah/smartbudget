@@ -312,15 +312,17 @@ const ChallengeDetailsModal = ({
      EFFECT: RESET WHEN CLOSED
   ======================================================= */
 
-  useEffect(() => {
-    if (isOpen) {
-      return;
-    }
+  const [wasOpen, setWasOpen] = useState(isOpen);
 
-    setSelectedAction(null);
-    setActionError(null);
-    setIsSubmitting(false);
-  }, [isOpen]);
+  if (wasOpen !== isOpen) {
+    setWasOpen(isOpen);
+
+    if (!isOpen) {
+      setSelectedAction(null);
+      setActionError(null);
+      setIsSubmitting(false);
+    }
+  }
 
   /* =======================================================
      EFFECT: BODY SCROLL LOCK

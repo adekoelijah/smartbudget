@@ -315,10 +315,10 @@ const RealTimeBalanceEngine = ({
      NORMALIZE INPUT
   ======================================================= */
 
-  const safeTransactions =
-    Array.isArray(transactions)
-      ? transactions
-      : [];
+  const safeTransactions = useMemo(
+    () => (Array.isArray(transactions) ? transactions : []),
+    [transactions]
+  );
 
   /* =======================================================
      FINANCIAL ENGINE

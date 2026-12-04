@@ -2,7 +2,6 @@
 
 import { dateKey, localDateString } from "../../../utils/dates";
 import {
-  useEffect,
   useState,
 } from "react";
 
@@ -85,60 +84,52 @@ const TransactionModal = ({
   /* =========================================
      RESET / INIT
   ========================================= */
-  useEffect(() => {
-    if (!open) return;
+  const [formSource, setFormSource] =
+    useState(null);
 
-    /**
-     * EDIT MODE
-     */
+  const needsReset =
+    open &&
+    (!formSource ||
+      formSource.initialData !== initialData ||
+      formSource.type !== type);
+
+  if (!open && formSource) {
+    setFormSource(null);
+  }
+
+  if (needsReset) {
+    setFormSource({ initialData, type });
+
     if (initialData) {
+      /**
+       * EDIT MODE
+       */
       setForm({
-        title:
-          initialData.title ||
-          "",
-
-        type:
-          initialData.type ||
-          "expense",
-
-        amount:
-          initialData.amount ||
-          "",
-
-        category:
-          initialData.category ||
-          "",
-
+        title: initialData.title || "",
+        type: initialData.type || "expense",
+        amount: initialData.amount || "",
+        category: initialData.category || "",
         date:
           (initialData.date && dateKey(initialData.date)) ||
           localDateString(),
-
-        note:
-          initialData.note ||
-          "",
+        note: initialData.note || "",
+      });
+    } else {
+      /**
+       * CREATE MODE
+       */
+      setForm({
+        title: "",
+        type,
+        amount: "",
+        category: "",
+        date: localDateString(),
+        note: "",
       });
 
-      return;
+      setError("");
     }
-
-    /**
-     * CREATE MODE
-     */
-    setForm({
-      title: "",
-      type,
-      amount: "",
-      category: "",
-      date: localDateString(),
-      note: "",
-    });
-
-    setError("");
-  }, [
-    open,
-    initialData,
-    type,
-  ]);
+  }
 
   /* =========================================
      FIELD UPDATE

@@ -1,7 +1,7 @@
 
 
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useCallback } from "react";
 
 import ReportsHeader from "./components/ReportsHeader";
 import ReportsFilters from "./components/ReportsFilters";
@@ -25,34 +25,35 @@ const Reports = () => {
   const [transactions, setTransactions] = useState([]);
   const [budgets, setBudgets] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [syncing, setSyncing] = useState(false);
+  const [syncing, setSyncing] = useState(true);
   const [lastSync, setLastSync] = useState(null);
   const [range, setRange] = useState("month");
 
   /* ================= DATA FETCH ================= */
-  const fetchReportsData = async () => {
-    try {
-      setSyncing(true);
+  const requestReportsData = useCallback(
+    () =>
+      Promise.all([getTransactions(), getBudgets()])
+        .then(([tx, bd]) => {
+          setTransactions(tx || []);
+          setBudgets(bd || []);
+          setLastSync(new Date());
+        })
+        .catch((err) => console.error("Reports fetch error:", err))
+        .finally(() => {
+          setLoading(false);
+          setSyncing(false);
+        }),
+    []
+  );
 
-      const [tx, bd] = await Promise.all([
-        getTransactions(),
-        getBudgets(),
-      ]);
-
-      setTransactions(tx || []);
-      setBudgets(bd || []);
-      setLastSync(new Date());
-    } catch (err) {
-      console.error("Reports fetch error:", err);
-    } finally {
-      setLoading(false);
-      setSyncing(false);
-    }
+  const fetchReportsData = () => {
+    setSyncing(true);
+    return requestReportsData();
   };
 
   useEffect(() => {
-    fetchReportsData();
-  }, []);
+    requestReportsData();
+  }, [requestReportsData]);
 
   /* ================= FILTER ENGINE ================= */
   const filteredTransactions = useMemo(() => {

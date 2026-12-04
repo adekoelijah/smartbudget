@@ -9,7 +9,6 @@ import {
 } from "lucide-react";
 
 import {
-  useEffect,
   useMemo,
   useState,
 } from "react";
@@ -17,9 +16,7 @@ import {
 import SectionCard from "./components/SectionCard";
 import NotificationGroup from "./components/NotificationGroup";
 
-import {
-  useNotifications,
-} from "../../../../context/NotificationContext";
+import { useNotifications } from "../../../../context/useNotifications";
 
 
 /*
@@ -187,17 +184,13 @@ const NotificationSettings = () => {
   ==================================================
   */
 
-  useEffect(() => {
-    setSettings(
-      cloneSettings(
-        initialSettings
-      )
-    );
+  const [syncedSettings, setSyncedSettings] = useState(initialSettings);
 
+  if (syncedSettings !== initialSettings) {
+    setSyncedSettings(initialSettings);
+    setSettings(cloneSettings(initialSettings));
     setSuccess(false);
-  }, [
-    initialSettings,
-  ]);
+  }
 
 
   /*

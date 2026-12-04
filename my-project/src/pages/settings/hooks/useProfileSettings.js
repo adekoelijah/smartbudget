@@ -74,9 +74,13 @@ export const useProfileSettings = () => {
   =========================================
   */
 
-  useEffect(() => {
+  // Reset the form during render when the signed-in user changes.
+  const [syncedProfile, setSyncedProfile] = useState(initialProfile);
+
+  if (syncedProfile !== initialProfile) {
+    setSyncedProfile(initialProfile);
     setProfile(initialProfile);
-  }, [initialProfile]);
+  }
 
   /*
   =========================================

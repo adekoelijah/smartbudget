@@ -8,9 +8,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 
-import {
-  useNotifications,
-} from "../../context/NotificationContext";
+import { useNotifications } from "../../context/useNotifications";
 
 import {
   useNavigate,

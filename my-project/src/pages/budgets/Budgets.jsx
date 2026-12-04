@@ -49,19 +49,14 @@ const Budgets = () => {
   };
 
   /* ================= STABLE FETCH ================= */
-  const fetchData = useCallback(async () => {
-    try {
-      setLoading(true);
-
-      const budgetData = await getBudgets();
-
-      setBudgets(budgetData);
-    } catch (err) {
-      console.error("Fetch error:", err);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const fetchData = useCallback(
+    () =>
+      getBudgets()
+        .then(setBudgets)
+        .catch((err) => console.error("Fetch error:", err))
+        .finally(() => setLoading(false)),
+    []
+  );
 
   /* ================= INITIAL LOAD ================= */
   useEffect(() => {
@@ -71,6 +66,7 @@ const Budgets = () => {
   /* ================= REAL-TIME SYNC ================= */
   useEffect(() => {
     const handleSync = () => {
+      setLoading(true);
       fetchData();
     };
 

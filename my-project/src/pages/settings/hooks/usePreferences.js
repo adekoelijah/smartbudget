@@ -396,37 +396,18 @@ const usePreferences = () => {
   |--------------------------------------------------------------------------
   */
 
-  const fetchPreferences =
-    useCallback(
-      async ({
-        useCacheOnError = true,
-        silent = false,
-      } = {}) => {
-        if (!silent) {
-          setLoading(true);
-        }
-
-        setError("");
-
-        try {
-          const response =
-            await getPreferencesRequest();
-
-          const serverPreferences =
-            extractPreferences(response);
-
-          const normalized =
-            normalizePreferences(
-              serverPreferences
-            );
+  // State is only set once the request settles, so this is safe to call from an effect.
+  const requestPreferences = useCallback(
+    ({ useCacheOnError = true, silent = false } = {}) =>
+      getPreferencesRequest()
+        .then((response) => {
+          const normalized = normalizePreferences(
+            extractPreferences(response)
+          );
 
           if (isMountedRef.current) {
             setPreferences(normalized);
-
-            setSavedPreferences(
-              clonePreferences(normalized)
-            );
-
+            setSavedPreferences(clonePreferences(normalized));
             setError("");
           }
 
@@ -434,39 +415,24 @@ const usePreferences = () => {
           | Cache only successfully fetched
           | server preferences.
           */
-          saveLocalPreferences(
-            normalized
-          );
+          saveLocalPreferences(normalized);
 
-          return {
-            success: true,
-            preferences: normalized,
-          };
-        } catch (requestError) {
-          console.error(
-            "FETCH_PREFERENCES_ERROR:",
-            requestError
-          );
+          return { success: true, preferences: normalized };
+        })
+        .catch((requestError) => {
+          console.error("FETCH_PREFERENCES_ERROR:", requestError);
 
-          const cached =
-            loadLocalPreferences();
+          const cached = loadLocalPreferences();
 
-          if (
-            useCacheOnError &&
-            isMountedRef.current
-          ) {
+          if (useCacheOnError && isMountedRef.current) {
             setPreferences(cached);
-
-            setSavedPreferences(
-              clonePreferences(cached)
-            );
+            setSavedPreferences(clonePreferences(cached));
           }
 
-          const errorMessage =
-            getPreferenceError(
-              requestError,
-              "Unable to load preferences. Using saved settings."
-            );
+          const errorMessage = getPreferenceError(
+            requestError,
+            "Unable to load preferences. Using saved settings."
+          );
 
           if (isMountedRef.current) {
             setError(errorMessage);
@@ -479,17 +445,27 @@ const usePreferences = () => {
               : createDefaultPreferences(),
             error: requestError,
           };
-        } finally {
-          if (
-            !silent &&
-            isMountedRef.current
-          ) {
+        })
+        .finally(() => {
+          if (!silent && isMountedRef.current) {
             setLoading(false);
           }
-        }
-      },
-      []
-    );
+        }),
+    []
+  );
+
+  const fetchPreferences = useCallback(
+    (options = {}) => {
+      if (!options.silent) {
+        setLoading(true);
+      }
+
+      setError("");
+
+      return requestPreferences(options);
+    },
+    [requestPreferences]
+  );
 
   /*
   |--------------------------------------------------------------------------
@@ -498,8 +474,8 @@ const usePreferences = () => {
   */
 
   useEffect(() => {
-    fetchPreferences();
-  }, [fetchPreferences]);
+    requestPreferences();
+  }, [requestPreferences]);
 
   /*
   |--------------------------------------------------------------------------

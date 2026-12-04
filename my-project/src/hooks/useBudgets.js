@@ -84,42 +84,35 @@ const DEFAULT_FILTERS = {};
 export const useBudgets = (filters = DEFAULT_FILTERS) => {
 
   const [budgets, setBudgets] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
 
-  const fetchBudgets = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
-
-      const data = await getBudgets(filters);
-
-      setBudgets(
-        Array.isArray(data)
-          ? data
-          : data?.budgets || []
-      );
-
-    } catch (err) {
-      setError(err?.message || "Failed to load budgets");
-      setBudgets([]);
-
-    } finally {
-      setLoading(false);
-    }
-
-  }, [filters]);
-
+  // State is only set once the request settles, so this is safe to call from an effect.
+  const requestBudgets = useCallback(
+    () =>
+      getBudgets(filters)
+        .then((data) => {
+          setBudgets(Array.isArray(data) ? data : data?.budgets || []);
+          setError(null);
+        })
+        .catch((err) => {
+          setError(err?.message || "Failed to load budgets");
+          setBudgets([]);
+        })
+        .finally(() => setLoading(false)),
+    [filters]
+  );
 
   useEffect(() => {
-    fetchBudgets();
-  }, [fetchBudgets]);
-
+    requestBudgets();
+  }, [requestBudgets]);
 
   const refetch = useCallback(() => {
-    fetchBudgets();
-  }, [fetchBudgets]);
+    setLoading(true);
+    setError(null);
+    return requestBudgets();
+  }, [requestBudgets]);
 
 
   const totalBudget = sumMoney(budgets, (b) => b.limit);

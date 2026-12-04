@@ -1,5 +1,4 @@
 import {
-  createContext,
   useCallback,
   useEffect,
   useMemo,
@@ -21,11 +20,13 @@ import {
   useAuth,
 } from "../hooks/useAuth";
 
+import { UserContext } from "./userContextObject";
+
 /* =========================================================
    CONTEXT
 ========================================================= */
 
-export const UserContext = createContext(null);
+
 
 /* =========================================================
    CONSTANTS

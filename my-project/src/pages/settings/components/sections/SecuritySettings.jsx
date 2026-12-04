@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 
 import PropTypes from "prop-types";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import SectionCard from "./components/SectionCard";
 import ConfirmDialog from "./components/ConfirmDialog";
@@ -96,11 +96,15 @@ const SecuritySettings = ({
   ============================================================
   */
 
-  useEffect(() => {
+  const [syncedSecret, setSyncedSecret] = useState(twoFactorSecret);
+
+  if (syncedSecret !== twoFactorSecret) {
+    setSyncedSecret(twoFactorSecret);
+
     if (twoFactorSecret) {
       setLocalTwoFactorSecret(twoFactorSecret);
     }
-  }, [twoFactorSecret]);
+  }
 
   /*
   ============================================================
