@@ -2,7 +2,7 @@ import { addMoney, roundMoney, subtractMoney } from "../utils/money.js";
 import mongoose from "mongoose";
 
 import SavingAccount from "../models/SavingAccount.js"; 
-import SavingContribution from "../models/SavingContribution.js";
+import SavingContribution, { SIGNED_AMOUNT } from "../models/SavingContribution.js";
 import SavingGoal from "../models/SavingsGoal.js";
 
 /* =========================================================
@@ -1480,7 +1480,7 @@ export const getSavingAccountSummary =
             $group: {
               _id: null,
               totalContributions: {
-                $sum: "$amount",
+                $sum: SIGNED_AMOUNT,
               },
               contributionCount: {
                 $sum: 1,
@@ -1592,7 +1592,7 @@ export const reconcileSavingAccount =
             $group: {
               _id: null,
               total: {
-                $sum: "$amount",
+                $sum: SIGNED_AMOUNT,
               },
               count: {
                 $sum: 1,

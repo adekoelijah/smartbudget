@@ -939,6 +939,15 @@ export const deleteSavingGoal = async ({
     );
   }
 
+  // Deleting would leave recorded money counted in totals with no goal to show it.
+  if (Number(goal.currentAmount?.toString() ?? 0) > 0) {
+    throw createError(
+      "Withdraw the money recorded on this goal before deleting it.",
+      409,
+      "GOAL_HOLDS_MONEY"
+    );
+  }
+
   goal.softDelete();
 
   goal.updatedBy =

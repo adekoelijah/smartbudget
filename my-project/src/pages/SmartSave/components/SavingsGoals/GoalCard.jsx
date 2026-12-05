@@ -1,6 +1,9 @@
 import {
   CalendarDays,
   Flag,
+  History,
+  Minus,
+  Plus,
   Pause,
   Pencil,
   Play,
@@ -10,6 +13,7 @@ import {
 import { memo } from "react";
 import { Link } from "react-router-dom";
 
+import { BUTTON } from "../../../../components/ui/buttonStyles";
 import { formatSavingsCurrency } from "../../../../utils/smartSave/savingsFormatters";
 import ProgressRing from "./ProgressRing";
 import {
@@ -21,6 +25,7 @@ import {
   getGoalActions,
   neededPerMonth,
 } from "./goalView";
+import { getMoneyActions } from "./ledgerForm";
 
 const RING_COLORS = Object.freeze({
   active: "stroke-blue-600",
@@ -56,7 +61,7 @@ const ActionButton = ({ icon, label, goalName, onClick, disabled, hoverClassName
       onClick={onClick}
       disabled={disabled}
       aria-label={`${label} ${goalName}`}
-      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 transition focus-visible:outline-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:opacity-50 ${hoverClassName}`}
+      className={`inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 transition focus-visible:outline-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:opacity-50 ${hoverClassName}`}
     >
       <Icon className="h-4 w-4" aria-hidden="true" />
       {label}
@@ -64,10 +69,11 @@ const ActionButton = ({ icon, label, goalName, onClick, disabled, hoverClassName
   );
 };
 
-const GoalCard = ({ goal, isBusy, onEdit, onDelete, onPause, onResume }) => {
+const GoalCard = ({ goal, isBusy, onEdit, onDelete, onPause, onResume, onMoney }) => {
   const { name, description, currency, status, progress, targetDate } = goal;
   const style = STATUS_STYLES[status] ?? STATUS_STYLES.active;
   const actions = getGoalActions(status);
+  const moneyActions = getMoneyActions(goal);
   const daysRemaining = status === "completed" ? null : getDaysRemaining(targetDate);
   const title = name || "Savings goal";
   const money = (value) => formatSavingsCurrency(value, currency);
@@ -139,6 +145,25 @@ const GoalCard = ({ goal, isBusy, onEdit, onDelete, onPause, onResume }) => {
         </ul>
       </div>
 
+      <div className="flex flex-wrap gap-2 px-5 pb-4">
+        {moneyActions.canDeposit && (
+          <button type="button" disabled={isBusy} onClick={() => onMoney("deposit", goal)} aria-label={`Add money to ${title}`} className={BUTTON.primary}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Add money
+          </button>
+        )}
+        {moneyActions.canWithdraw && (
+          <button type="button" disabled={isBusy} onClick={() => onMoney("withdrawal", goal)} aria-label={`Withdraw from ${title}`} className={BUTTON.secondary}>
+            <Minus className="h-4 w-4" aria-hidden="true" />
+            Withdraw
+          </button>
+        )}
+        <button type="button" onClick={() => onMoney("history", goal)} aria-label={`History of ${title}`} className={BUTTON.secondary}>
+          <History className="h-4 w-4" aria-hidden="true" />
+          History
+        </button>
+      </div>
+
       <footer className="flex flex-wrap items-center gap-1 border-t border-slate-100 px-3 py-2">
         {actions.canEdit && (
           <ActionButton
@@ -184,7 +209,7 @@ const GoalCard = ({ goal, isBusy, onEdit, onDelete, onPause, onResume }) => {
           <Link
             to={`/app/smart-save/forecast?goal=${goal.id}`}
             aria-label={`Forecast ${title}`}
-            className="ml-auto inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50"
+            className="ml-auto inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50"
           >
             <TrendingUp className="h-4 w-4" aria-hidden="true" />
             Forecast

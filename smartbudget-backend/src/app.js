@@ -820,7 +820,7 @@ SAVINGS
  * Savings domain:
  *
  * /api/savings/accounts
- * /api/savings/contributions
+
  * /api/savings/goals
  * /api/savings/plans
  * /api/savings/schedules

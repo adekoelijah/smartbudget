@@ -1,5 +1,6 @@
 
 import User from "../../models/User.js";
+import sendControllerError from "../../utils/sendControllerError.js";
 import { sendEmail } from "../../services/emailService.js";
 import { verificationEmailTemplate } from "../../services/authEmailTemplates.js";
 
@@ -91,13 +92,11 @@ export const updateCurrentUser = async (req, res) => {
       });
     }
 
-    const {
-      firstName,
-      lastName,
-      email,
-      avatar,
-      currentPassword,
-    } = req.body;
+    const { firstName, lastName, email, currentPassword } = req.body;
+
+    if ([firstName, lastName].some((name) => name !== undefined && typeof name !== "string")) {
+      return res.status(400).json({ success: false, message: "Names must be text." });
+    }
 
     let emailChangeToken = null;
 
@@ -185,14 +184,6 @@ export const updateCurrentUser = async (req, res) => {
     }
 
     /* -----------------------------------------
-       UPDATE AVATAR
-    ----------------------------------------- */
-
-    if (avatar !== undefined) {
-      user.avatar = avatar || "";
-    }
-
-    /* -----------------------------------------
        SAVE USER
     ----------------------------------------- */
 
@@ -236,12 +227,7 @@ export const updateCurrentUser = async (req, res) => {
       user: sanitizeUser(user),
     });
   } catch (error) {
-    console.error("UPDATE_PROFILE_ERROR:", error);
-
-    return res.status(500).json({
-      success: false,
-      message: "Failed to update profile.",
-    });
+    return sendControllerError(res, error, "Failed to update profile.", "UPDATE_PROFILE_ERROR:");
   }
 };
 

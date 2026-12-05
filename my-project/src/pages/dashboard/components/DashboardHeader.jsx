@@ -18,7 +18,7 @@ import { motion } from "framer-motion";
 
 import { useNotifications } from "../../../context/useNotifications";
 
-import NotificationDropdown from "../../settings/components/sections/components/NotificationDropdown";
+import NotificationDropdown from "./NotificationDropdown";
 
 /* =========================================
    SAFE HELPERS

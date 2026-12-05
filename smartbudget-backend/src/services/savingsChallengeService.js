@@ -1814,6 +1814,14 @@ export const applyContributionToChallenge =
     );
   }
 
+  if (record.type === "withdrawal") {
+    throw new SavingsChallengeServiceError(
+      "A withdrawal cannot count towards a challenge",
+      409,
+      "WITHDRAWAL_NOT_CONTRIBUTABLE"
+    );
+  }
+
   if (record.status !== "completed") {
     throw new SavingsChallengeServiceError(
       "Only completed contributions can be applied",

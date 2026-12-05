@@ -7,7 +7,7 @@ import SavingGoal from "../models/SavingsGoal.js";
 import SavingAccount from "../models/SavingAccount.js";
 import SavingSchedule from "../models/SavingSchedule.js";
 import SavingExecution from "../models/SavingExecution.js";
-import SavingContribution from "../models/SavingContribution.js";
+import SavingContribution, { SIGNED_AMOUNT } from "../models/SavingContribution.js";
 
 /* =========================================================
    CONSTANTS
@@ -1957,7 +1957,7 @@ export const getAutoSaveStatus = async ({
           _id: null,
 
           total: {
-            $sum: "$amount",
+            $sum: SIGNED_AMOUNT,
           },
         },
       },
@@ -2128,7 +2128,7 @@ export const getAutoSaveStatistics = async ({
           _id: null,
 
           total: {
-            $sum: "$amount",
+            $sum: SIGNED_AMOUNT,
           },
         },
       },

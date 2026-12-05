@@ -30,6 +30,11 @@ const PAYMENT_PROVIDERS = [
   "other",
 ];
 
+// For totals: a withdrawal takes away. Older records have no type and are deposits.
+export const SIGNED_AMOUNT = Object.freeze({
+  $cond: [{ $eq: ["$type", "withdrawal"] }, { $multiply: ["$amount", -1] }, "$amount"],
+});
+
 /* =========================================================
    SAVING CONTRIBUTION SCHEMA
 ========================================================= */
@@ -90,6 +95,13 @@ const savingContributionSchema = new Schema(
       uppercase: true,
       trim: true,
       default: "NGN",
+      immutable: true,
+    },
+
+    type: {
+      type: String,
+      enum: { values: ["deposit", "withdrawal"], message: "{VALUE} is not a valid entry type" },
+      default: "deposit",
       immutable: true,
     },
 

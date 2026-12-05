@@ -33,7 +33,7 @@ const Summary = ({ challenges }) => {
       <p className="mt-3 flex items-start gap-2 text-xs leading-5 text-slate-500">
         <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <span>
-          Saved amounts update when contributions are recorded, which is not available yet.
+          Money recorded on goals does not count towards challenges yet.
           {totals.otherCurrencies > 0 && " Challenges in other currencies are not included in the total."}
         </span>
       </p>

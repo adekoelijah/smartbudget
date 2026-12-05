@@ -1,7 +1,7 @@
-import { AlertCircle, ArrowDownLeft, Clock3, RotateCcw, XCircle } from "lucide-react";
+import { AlertCircle, ArrowDownLeft, ArrowUpRight, Clock3, RotateCcw, XCircle } from "lucide-react";
 
 import { formatSavingsCurrency } from "../../../../utils/smartSave/savingsFormatters";
-import { describeActivity, groupByDay } from "./activityView";
+import { describeActivity, groupByDay, timeLabel } from "./activityView";
 
 const ICONS = {
   completed: ArrowDownLeft,
@@ -14,8 +14,8 @@ const ICONS = {
 
 const ActivityRow = ({ item }) => {
   const meta = describeActivity(item);
-  const Icon = ICONS[item.status] ?? Clock3;
-  const time = new Date(item.occurredAt);
+  const Icon = meta.isWithdrawal && item.status === "completed" ? ArrowUpRight : (ICONS[item.status] ?? Clock3);
+  const time = timeLabel(item.occurredAt);
 
   return (
     <li className="flex items-start gap-3 px-4 py-4 sm:gap-4 sm:px-5">
@@ -31,7 +31,7 @@ const ActivityRow = ({ item }) => {
               meta.isSaved ? "text-emerald-700" : meta.isVoid ? "text-slate-400 line-through" : "text-slate-700"
             }`}
           >
-            {meta.isSaved ? "+" : ""}
+            {meta.sign}
             {formatSavingsCurrency(item.amount, item.currency || "NGN")}
           </p>
         </div>
@@ -39,11 +39,7 @@ const ActivityRow = ({ item }) => {
         <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
           <span className={`rounded-full px-2 py-0.5 font-semibold ${meta.badge}`}>{meta.label}</span>
           <span>{meta.source}</span>
-          {!Number.isNaN(time.getTime()) && (
-            <time dateTime={time.toISOString()}>
-              {time.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
-            </time>
-          )}
+          {time && <time dateTime={item.occurredAt}>{time}</time>}
         </div>
 
         {item.note && <p className="mt-1.5 break-words text-xs leading-5 text-slate-500">{item.note}</p>}

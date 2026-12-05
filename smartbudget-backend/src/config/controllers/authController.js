@@ -129,6 +129,7 @@ const sanitizeUser = (user) => ({
   lastName: user.lastName,
   fullName: user.fullName,
   email: user.email,
+  pendingEmail: user.pendingEmail || null,
   avatar: user.avatar || "",
   role: user.role,
   authProvider: user.authProvider,

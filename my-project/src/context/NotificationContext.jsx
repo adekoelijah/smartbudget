@@ -14,8 +14,6 @@ import {
   markAllAsRead,
   deleteNotification,
   clearNotifications,
-  getNotificationPreferences,
-  updateNotificationPreferences,
 } from "../services/notificationService";
 
 import { useAuth } from "../hooks/useAuth";
@@ -26,38 +24,6 @@ import NotificationContext from "./notificationContextObject";
 ========================================================= */
 
 
-
-/* =========================================================
-   DEFAULT NOTIFICATION PREFERENCES
-========================================================= */
-
-const DEFAULT_NOTIFICATION_SETTINGS = {
-  financial: {
-    spendingAlerts: true,
-    budgetWarnings: true,
-    billReminders: true,
-    goalMilestones: true,
-    weeklySummary: true,
-  },
-
-  security: {
-    newLogin: true,
-    passwordChanges: true,
-    profileChanges: true,
-    suspiciousActivity: true,
-  },
-
-  communication: {
-    productUpdates: false,
-    promotions: false,
-  },
-
-  channels: {
-    email: true,
-    push: true,
-    sms: false,
-  },
-};
 
 /* =========================================================
    HELPERS
@@ -103,35 +69,6 @@ const normalizeNotifications = (response) => {
 };
 
 /**
- * Normalize notification preferences.
- */
-const normalizePreferences = (preferences = {}) => ({
-  ...DEFAULT_NOTIFICATION_SETTINGS,
-
-  ...preferences,
-
-  financial: {
-    ...DEFAULT_NOTIFICATION_SETTINGS.financial,
-    ...(preferences.financial || {}),
-  },
-
-  security: {
-    ...DEFAULT_NOTIFICATION_SETTINGS.security,
-    ...(preferences.security || {}),
-  },
-
-  communication: {
-    ...DEFAULT_NOTIFICATION_SETTINGS.communication,
-    ...(preferences.communication || {}),
-  },
-
-  channels: {
-    ...DEFAULT_NOTIFICATION_SETTINGS.channels,
-    ...(preferences.channels || {}),
-  },
-});
-
-/**
  * Get notification ID safely.
  */
 const getNotificationId = (notification) =>
@@ -157,7 +94,6 @@ export const NotificationProvider = ({ children }) => {
   const mountedRef = useRef(false);
 
   const notificationsLoadingRef = useRef(false);
-  const preferencesLoadingRef = useRef(false);
 
   /* =======================================================
      NOTIFICATION STATE
@@ -168,16 +104,6 @@ export const NotificationProvider = ({ children }) => {
   const [loading, setLoading] = useState(false);
 
   const [refreshing, setRefreshing] = useState(false);
-
-  /* =======================================================
-     PREFERENCE STATE
-  ======================================================= */
-
-  const [notificationSettings, setNotificationSettings] =
-    useState(DEFAULT_NOTIFICATION_SETTINGS);
-
-  const [preferencesLoading, setPreferencesLoading] =
-    useState(false);
 
   /* =======================================================
      ERROR STATE
@@ -364,118 +290,6 @@ export const NotificationProvider = ({ children }) => {
   ======================================================= */
 
   const unreadCount = unreadNotifications.length;
-
-  /* =======================================================
-     FETCH PREFERENCES
-  ======================================================= */
-
-  const fetchNotificationPreferences =
-    useCallback(async () => {
-      if (!isAuthenticated) {
-        return null;
-      }
-
-      if (preferencesLoadingRef.current) {
-        return null;
-      }
-
-      preferencesLoadingRef.current = true;
-
-      safeSetState(() => {
-        setPreferencesLoading(true);
-      });
-
-      try {
-        const response =
-          await getNotificationPreferences();
-
-        const preferences =
-          response?.preferences ||
-          response?.notificationPreferences ||
-          response?.data?.preferences ||
-          response?.data ||
-          response;
-
-        if (preferences) {
-          safeSetState(() => {
-            setNotificationSettings(
-              normalizePreferences(preferences)
-            );
-          });
-        }
-
-        return response;
-      } catch (err) {
-        handleError(
-          err,
-          "Unable to load notification preferences."
-        );
-
-        return null;
-      } finally {
-        preferencesLoadingRef.current = false;
-
-        safeSetState(() => {
-          setPreferencesLoading(false);
-        });
-      }
-    }, [
-      handleError,
-      isAuthenticated,
-      safeSetState,
-    ]);
-
-  /* =======================================================
-     UPDATE PREFERENCES
-  ======================================================= */
-
-  const updateNotificationSettings =
-    useCallback(
-      async (settings) => {
-        if (!isAuthenticated) {
-          return null;
-        }
-
-        try {
-          safeSetState(() => {
-            setError(null);
-          });
-
-          const response =
-            await updateNotificationPreferences(
-              settings
-            );
-
-          const updatedPreferences =
-            response?.preferences ||
-            response?.notificationPreferences ||
-            response?.data?.preferences ||
-            settings;
-
-          safeSetState(() => {
-            setNotificationSettings(
-              normalizePreferences(
-                updatedPreferences
-              )
-            );
-          });
-
-          return response;
-        } catch (err) {
-          handleError(
-            err,
-            "Unable to update notification preferences."
-          );
-
-          throw err;
-        }
-      },
-      [
-        handleError,
-        isAuthenticated,
-        safeSetState,
-      ]
-    );
 
   /* =======================================================
      REFRESH ALL NOTIFICATION DATA
@@ -701,19 +515,11 @@ export const NotificationProvider = ({ children }) => {
     if (!isAuthenticated) {
       resetNotifications();
 
-      safeSetState(() => {
-        setNotificationSettings(
-          DEFAULT_NOTIFICATION_SETTINGS
-        );
-      });
-
       return;
     }
 
     fetchNotifications();
-    fetchNotificationPreferences();
   }, [
-    fetchNotificationPreferences,
     fetchNotifications,
     isAuthenticated,
     resetNotifications,
@@ -820,18 +626,6 @@ export const NotificationProvider = ({ children }) => {
       removeNotification,
 
       clearAllNotifications,
-
-      /* -----------------------------------------------
-         Preferences
-      ----------------------------------------------- */
-
-      notificationSettings,
-
-      preferencesLoading,
-
-      fetchNotificationPreferences,
-
-      updateNotificationSettings,
     }),
     [
       notifications,
@@ -850,12 +644,6 @@ export const NotificationProvider = ({ children }) => {
 
       removeNotification,
       clearAllNotifications,
-
-      notificationSettings,
-      preferencesLoading,
-
-      fetchNotificationPreferences,
-      updateNotificationSettings,
     ]
   );
 

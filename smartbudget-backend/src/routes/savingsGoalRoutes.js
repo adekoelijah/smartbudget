@@ -4,6 +4,8 @@
 import express from "express";
 
 import protect from "../middleware/authMiddleware.js";
+import { createGoalEntry, getGoalEntries, reverseGoalEntry } from "../config/controllers/goalLedgerController.js";
+import asyncHandler from "../utils/asyncHandler.js";
 
 import {
   getSavingGoalsController,
@@ -271,5 +273,10 @@ router.get(
 /* =========================================================
    EXPORT
 ========================================================= */
+
+/* MONEY RECORDED ON A GOAL */
+router.get("/:goalId/entries", asyncHandler(getGoalEntries));
+router.post("/:goalId/entries", asyncHandler(createGoalEntry));
+router.post("/:goalId/entries/:entryId/reverse", asyncHandler(reverseGoalEntry));
 
 export default router;

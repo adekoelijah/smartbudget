@@ -15,7 +15,7 @@ const SavingsActivityEmptyState = ({ filtered, onShowAll }) => (
     <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">
       {filtered
         ? "No activity matches this filter."
-        : "Money saved towards your goals will be listed here. Adding contributions is not available yet."}
+        : "Money you add to or withdraw from your goals will be listed here."}
     </p>
     {filtered ? (
       <button type="button" onClick={onShowAll} className={BUTTON}>

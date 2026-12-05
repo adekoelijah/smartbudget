@@ -238,65 +238,6 @@ export const clearNotifications =
   };
 
 /* =========================================================
-   GET NOTIFICATION PREFERENCES
-========================================================= */
-
-/**
- * Fetch notification preferences.
- */
-export const getNotificationPreferences =
-  async () => {
-    try {
-      const response = await api.get(
-        "/notifications/preferences"
-      );
-
-      return unwrap(response);
-    } catch (error) {
-      return handleError(
-        error,
-        "GET_NOTIFICATION_PREFERENCES_ERROR"
-      );
-    }
-  };
-
-/* =========================================================
-   UPDATE NOTIFICATION PREFERENCES
-========================================================= */
-
-/**
- * Update notification preferences.
- *
- * IMPORTANT:
- * This intentionally uses PUT because the current
- * API contract uses:
- *
- * PUT /notifications/preferences
- */
-export const updateNotificationPreferences =
-  async (settings) => {
-    if (!settings) {
-      throw new Error(
-        "Notification settings are required."
-      );
-    }
-
-    try {
-      const response = await api.put(
-        "/notifications/preferences",
-        settings
-      );
-
-      return unwrap(response);
-    } catch (error) {
-      return handleError(
-        error,
-        "UPDATE_NOTIFICATION_PREFERENCES_ERROR"
-      );
-    }
-  };
-
-/* =========================================================
    SERVICE EXPORT
 ========================================================= */
 
@@ -310,8 +251,6 @@ const notificationService = {
   deleteNotification,
   clearNotifications,
 
-  getNotificationPreferences,
-  updateNotificationPreferences,
 };
 
 export default notificationService;
