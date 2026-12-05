@@ -1,443 +1,53 @@
-import { useEffect, useState } from "react";
+import { Loader2, RefreshCw } from "lucide-react";
+import { Link, Navigate } from "react-router-dom";
 
-import { motion } from "framer-motion";
-import {
-  CheckCircle2,
-  ShieldCheck,
-  Loader2,
-  AlertCircle,
-} from "lucide-react";
+import AuthLayout from "../../components/auth/AuthLayout";
+import { TEXT_LINK } from "../../components/auth/authStyles";
+import FormMessage from "../../components/auth/FormMessage";
+import GoogleButton from "../../components/auth/GoogleButton";
+import { BUTTON } from "../../components/ui/buttonStyles";
+import useGoogleReturn from "../../hooks/useGoogleReturn";
 
-import { useNavigate } from "react-router-dom";
-import { useAuth } from "../../hooks/useAuth";
-import { getCurrentUser } from "../../services/authService";
-
-
+// Where Google sign-in lands. Most visits pass through in a moment.
 const AuthSuccess = () => {
-
-
-  const navigate = useNavigate();
-  const { completeLogin } = useAuth();
-
-
-  const [status, setStatus] =
-    useState("Verifying your account...");
-
-
-  const [error, setError] =
-    useState("");
-
-
-
-  // Read once, before the address is cleaned below.
-  const [token] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get("token"));
-
-
-  useEffect(() => {
-
-    window.history.replaceState(window.history.state, "", window.location.pathname);
-
-    const completeAuthentication = async()=>{
-
-
-      try {
-
-
-
-
-
-        if(!token){
-
-          throw new Error(
-            "Authentication token missing."
-          );
-
-        }
-
-
-
-        /*
-          Save JWT
-        */
-
-        localStorage.setItem(
-          "token",
-          token
-        );
-
-
-
-        setStatus(
-          "Loading your SmartBudget account..."
-        );
-
-
-
-        /*
-          Fetch current user
-        */
-
-        const response =
-        await getCurrentUser();
-
-
-
-        const user =
-        response?.user || response;
-
-
-
-        if(!user){
-
-          throw new Error(
-            "Unable to retrieve user information."
-          );
-
-        }
-
-
-
-        localStorage.setItem(
-          "user",
-          JSON.stringify(user)
-        );
-
-
-
-        setStatus(
-          "Authentication successful."
-        );
-
-
-
-        /*
-          Redirect dashboard
-        */
-
-        // Update auth state, otherwise the protected route sends us to /login.
-        completeLogin(token);
-
-        setTimeout(()=>{
-          navigate("/app",{
-            replace:true,
-          });
-
-        },1000);
-
-
-
-      }catch(err){
-
-
-        console.error(
-          "AUTH_SUCCESS_ERROR:",
-          err
-        );
-
-
-        setError(
-          err.message ||
-          "Authentication failed."
-        );
-
-
-        localStorage.removeItem(
-          "token"
-        );
-
-
-        localStorage.removeItem(
-          "user"
-        );
-
-
+  const { already, signedIn, failure, retry } = useGoogleReturn();
+
+  if (already) return <Navigate to="/app" replace />;
+
+  return (
+    <AuthLayout
+      title={failure ? "Google sign-in did not finish" : "Signing you in"}
+      description={failure ? "Nothing was changed on this device." : "We are confirming your Google sign-in."}
+      footer={
+        failure && (
+          <p className="mt-5 flex justify-center text-sm">
+            <Link to={signedIn ? "/app" : "/login"} className={TEXT_LINK}>{signedIn ? "Go to your account" : "Sign in with email instead"}</Link>
+          </p>
+        )
       }
-
-
-    };
-
-
-    completeAuthentication();
-
-
-  },[navigate, completeLogin, token]);
-
-
-
-
-
-
-
-return (
-
-<div
-  className="
-    relative flex justify-center items-center overflow-hidden
-    min-h-screen
-    px-4
-    bg-[#050B18]
-  "
->
-
-
-{/* Background */}
-
-<div
-  className="
-    absolute inset-0
-  "
->
-
-<div
-  className="
-    top-[-120px] left-[-120px] absolute
-    w-[420px] h-[420px]
-    bg-blue-500/20
-    rounded-full
-    blur-[140px]
-  "
-  /
->
-
-
-<div
-  className="
-    right-[-120px] bottom-[-120px] absolute
-    w-[420px] h-[420px]
-    bg-emerald-400/10
-    rounded-full
-    blur-[140px]
-  "
-  /
->
-
-
-</div>
-
-
-
-
-
-
-
-<motion
-  .div
-
-initial={{
-opacity:0,
-y:20
-}}
-
-animate={{
-opacity:1,
-y:0
-}}
-  className="
-    relative
-    w-full max-w-md
-  "
->
-
-
-<div
-  className="
-    p-10
-    text-center
-    bg-white/[0.06]
-    border border-white/10 rounded-[30px]
-    shadow-[0_40px_120px_rgba(0,0,0,.5)] backdrop-blur-2xl
-  "
->
-
-
-
-<div
-  className="
-    flex justify-center
-  "
->
-
-
-<div
-  className="
-    flex justify-center items-center
-    w-20 h-20
-    bg-gradient-to-br from-blue-500 via-cyan-400 to-emerald-400
-    rounded-3xl
-  "
->
-
-
-{
-error ?
-
-<AlertCircle
-  size={40}
-  className="
-    text-white
-  "
-  /
->
-
-:
-
-status.includes("successful") ?
-
-<CheckCircle2
-  size={40}
-  className="
-    text-white
-  "
-  /
->
-
-:
-
-<Loader2
-  size={40}
-  className="
-    text-white
-    animate-spin
-  "
-  /
->
-
-}
-
-
-</div>
-
-
-</div>
-
-
-
-
-
-
-<h1
-  className="
-    mt-7
-    font-bold text-white text-2xl
-  "
->
-
-{
-error
-?
-"Authentication Failed"
-:
-"Welcome to SmartBudget"
-}
-
-</h1>
-
-
-
-
-
-
-
-<p
-  className="
-    mt-4
-    text-slate-400 text-sm leading-6
-  "
->
-
-{
-error
-?
-error
-:
-status
-}
-
-</p>
-
-
-
-
-
-
-
-{
-!error &&
-
-<div
-  className="
-    flex justify-center items-center
-    mt-8
-    text-slate-400 text-xs
-    gap-2
-  "
->
-
-<ShieldCheck
-  size={15}
-  className="
-    text-emerald-400
-  "
-  /
->
-
-Secure authentication protected
-
-</div>
-
-}
-
-
-
-
-
-{
-error &&
-
-<button
-
-onClick={()=>
-navigate("/login")
-}
-
-className="
-mt-8
-w-full
-h-12
-rounded-xl
-bg-white/10
-border
-border-white/10
-text-white
-hover:bg-white/20
-transition
-"
-
->
-
-Return to login
-
-</button>
-
-}
-
-
-
-</div>
-
-
-</motion.div>
-
-
-
-
-</div>
-
-
-);
-
-
+    >
+      {failure ? (
+        <>
+          <FormMessage tone="error">{failure.text}</FormMessage>
+          <div className="mt-6">
+            {failure.retry ? (
+              <button type="button" onClick={retry} className={`${BUTTON.primary} h-12 w-full`}>
+                <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                Try again
+              </button>
+            ) : (
+              <GoogleButton />
+            )}
+          </div>
+        </>
+      ) : (
+        <div role="status" className="mt-6 flex items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+          <Loader2 className="h-5 w-5 shrink-0 animate-spin text-blue-600" aria-hidden="true" />
+          <p className="text-sm font-semibold text-slate-700">Checking your account…</p>
+        </div>
+      )}
+    </AuthLayout>
+  );
 };
-
 
 export default AuthSuccess;

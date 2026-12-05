@@ -1,5 +1,6 @@
 import { Outlet } from "react-router-dom";
 
+import useStatement from "../../hooks/useStatement";
 import SmartSaveHeader from "./components/SmartSaveHeader";
 
 /* =========================================================
@@ -11,6 +12,9 @@ import SmartSaveHeader from "./components/SmartSaveHeader";
 ========================================================= */
 
 const SmartSaveLayout = () => {
+  // Held here so an uploaded statement survives a visit to the plans page.
+  const statement = useStatement();
+
   return (
     <div
       className="
@@ -40,7 +44,7 @@ const SmartSaveLayout = () => {
           w-full
         "
       >
-        <Outlet />
+        <Outlet context={statement} />
       </main>
     </div>
   );

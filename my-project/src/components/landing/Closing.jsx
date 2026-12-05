@@ -92,6 +92,8 @@ export const LandingFooter = () => (
           <Link to="/signup" className={FOOT}>Create account</Link>
           <Link to="/login" className={FOOT}>Log in</Link>
           <Link to="/forgot-password" className={FOOT}>Reset password</Link>
+          <Link to="/privacy" className={FOOT}>Privacy policy</Link>
+          <Link to="/terms" className={FOOT}>Terms of use</Link>
         </div>
       </nav>
     </div>

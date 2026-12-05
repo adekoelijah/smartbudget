@@ -368,6 +368,7 @@ import crypto from "crypto";
 // =========================================================
 
 import allowedOrigins from "./config/allowedOrigins.js";
+import redactUrl from "./utils/redactUrl.js";
 import authRoutes from "./routes/authRoutes.js";
 import userRoutes from "./routes/userRoutes.js";
 import budgetRoutes from "./routes/budgetRoutes.js";
@@ -574,6 +575,9 @@ app.use(
 // =========================================================
 // HTTP LOGGING
 // =========================================================
+
+// Replaces the logged address so one-time tokens are not written down.
+morgan.token("url", (req) => redactUrl(req.originalUrl || req.url));
 
 app.use(
   morgan(

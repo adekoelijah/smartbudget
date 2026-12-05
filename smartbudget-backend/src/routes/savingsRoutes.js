@@ -9,6 +9,7 @@ import savingsChallengeRoutes from "./savingsChallengeRoutes.js";
 import savingsInsightRoutes from "./savingsInsightRoutes.js";
 import autoSaveRoutes from "./autoSaveRoutes.js";
 import emergencyFundRoutes from "./emergencyFundRoutes.js";
+import statementRoutes from "./statementRoutes.js";
 
 import { listSavingsActivity } from "../config/controllers/savingsActivityController.js";
 
@@ -180,6 +181,7 @@ router.use(
 ========================================================= */
 
 router.use("/emergency-fund", emergencyFundRoutes);
+router.use("/statements", statementRoutes);
 
 router.get("/activity", listSavingsActivity);
 

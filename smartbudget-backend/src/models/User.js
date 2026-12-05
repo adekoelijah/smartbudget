@@ -104,6 +104,7 @@ const userSchema = new mongoose.Schema(
     /* PASSWORD AND SESSION TOKENS */
     passwordResetToken: { type: String, select: false },
     passwordResetExpiry: { type: Date, select: false },
+    lastPasswordResetSent: { type: Date, default: null },
     passwordChangedAt: { type: Date },
     refreshToken: { type: String, select: false },
     refreshTokenExpiry: { type: Date, select: false },

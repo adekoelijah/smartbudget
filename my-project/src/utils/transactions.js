@@ -13,3 +13,11 @@ export const normalizeTransaction = (item, index = 0) => ({
 });
 
 export const normalizeTransactions = (list) => (Array.isArray(list) ? list.filter(Boolean).map(normalizeTransaction) : []);
+
+// Money moved to or from savings, and refunds, are neither earnings nor spending.
+// Every estimate of what someone usually earns and spends reads rows this way.
+export const kindOf = ({ type, category }) => {
+  if (category === "Savings") return type === "expense" ? "saved" : "withdrawn";
+  if (type === "income") return category === "Refund" ? "refund" : "income";
+  return "expense";
+};

@@ -13,7 +13,7 @@ import { verificationEmailTemplate, passwordResetTemplate,} from "../../services
 import { disconnectUserSockets } from "../../socket/socket.js";
 import sendControllerError from "../../utils/sendControllerError.js";
 import setRefreshCookie from "../../utils/setRefreshCookie.js";
-import { alertAccountLocked, alertIfNewDevice, noticeSignupForExistingAccount } from "../../services/securityAlertService.js";
+import { alertAccountLocked, alertIfNewDevice, noticeSignupForExistingAccount, alertPasswordChanged } from "../../services/securityAlertService.js";
 import isEnabled from "../../utils/isEnabled.js";
 
 
@@ -556,8 +556,8 @@ res,
 export const changePassword = async (req, res) => {
   try {
     const { currentPassword, newPassword } = req.body;
-    if (!currentPassword || !newPassword) {
-      return sendError(res, 400, "Current password and new password are required");
+    if (!isText(currentPassword, MAX_PASSWORD) || !isText(newPassword, MAX_PASSWORD)) {
+      return sendError(res, 400, "Current password and new password are required", "VALIDATION_ERROR");
     }
     const passwordCheck = validatePassword(newPassword);
 
@@ -584,6 +584,7 @@ if (!passwordCheck.isValid) {
     user.password = newPassword;
     await user.save();
     await revokeAllSessions(user._id, "Password changed");
+    await alertPasswordChanged(user);
 
     return sendSuccess(res, 200, "Password updated successfully");
 
@@ -716,94 +717,41 @@ export const resendVerificationEmail = async (req, res) => {
 /* =========================================
    FORGOT PASSWORD
 ========================================= */
+const RESET_REPLY = "If an account exists for that address, a password reset email is on its way.";
+const RESET_COOLDOWN_MS = 60 * 1000;
+
 export const forgotPassword = async (req, res) => {
   try {
-    const { email } = req.body;
+    const { email } = req.body ?? {};
 
-
-    if (!email) {
-      return sendError(
-        res,
-        400,
-        "Email address is required."
-      );
+    if (!isText(email, MAX_EMAIL)) {
+      return sendError(res, 400, "Email address is required.", "VALIDATION_ERROR");
     }
 
+    const user = await User.findOne({ email: email.trim().toLowerCase() });
+    const recent = user?.lastPasswordResetSent && Date.now() - user.lastPasswordResetSent.getTime() < RESET_COOLDOWN_MS;
 
-    const normalizedEmail =
-      email.trim().toLowerCase();
-
-
-    const user = await User.findOne({
-      email: normalizedEmail,
-    });
-
-
-    /*
-      Security:
-      Do not reveal whether an account exists.
-    */
-    if (!user) {
-      return sendSuccess(
-        res,
-        200,
-        "If an account exists, a password reset email has been sent."
-      );
+    // Unknown, Google-only and just sent all look the same from outside.
+    if (!user || user.authProvider === "google" || recent) {
+      return sendSuccess(res, 200, RESET_REPLY);
     }
 
+    const token = user.generatePasswordResetToken();
+    await user.save({ validateBeforeSave: false });
 
-    if (user.authProvider === "google") {
-      return sendSuccess(
-        res,
-        200,
-        "If an account exists, a password reset email has been sent."
-      );
-    }
-
-
-    const resetToken =
-      user.generatePasswordResetToken();
-
-
-    await user.save({
-      validateBeforeSave: false,
+    const { subject, html } = passwordResetTemplate({
+      firstName: user.firstName,
+      resetUrl: `${process.env.FRONTEND_URL}/reset-password/${token}`,
     });
+    await sendEmail({ to: user.email, subject, html });
 
+    user.lastPasswordResetSent = new Date();
+    await user.save({ validateBeforeSave: false });
 
-    const resetUrl =
-      `${process.env.FRONTEND_URL}/reset-password/${resetToken}`;
-
-
-    const emailTemplate =
-      passwordResetTemplate({
-        firstName: user.firstName,
-        resetUrl,
-      });
-
-
-    await sendEmail({
-      to: user.email,
-      subject: emailTemplate.subject,
-      html: emailTemplate.html,
-    });
-
-
-    return sendSuccess(
-      res,
-      200,
-      "Password reset email sent successfully."
-    );
-
-
-  } catch(error){
-
-  console.error("FORGOT_PASSWORD_ERROR:", error);
-
-  return sendError(
-    res,
-    500,
-    "Unable to send the password reset email. Please try again later."
-  );
+    return sendSuccess(res, 200, RESET_REPLY);
+  } catch (error) {
+    console.error("FORGOT_PASSWORD_ERROR:", error);
+    return sendError(res, 500, "Unable to send the password reset email. Please try again later.");
   }
 };
 
@@ -812,98 +760,45 @@ export const forgotPassword = async (req, res) => {
 ========================================= */
 export const resetPassword = async (req, res) => {
   try {
-
     const { token } = req.params;
+    const { password } = req.body ?? {};
 
-    const { password } = req.body;
-
-
-    if (!token || !password) {
-      return sendError(
-        res,
-        400,
-        "Token and new password are required."
-      );
+    if (!isText(password, MAX_PASSWORD)) {
+      return sendError(res, 400, "Enter a new password of up to 128 characters.", "VALIDATION_ERROR");
     }
 
-
-    const passwordCheck =
-      validatePassword(password);
-
-
+    const passwordCheck = validatePassword(password);
     if (!passwordCheck.isValid) {
-      return sendError(
-        res,
-        400,
-        passwordCheck.errors.join(", ")
-      );
+      return sendError(res, 400, passwordCheck.errors.join(", "), "VALIDATION_ERROR");
     }
-
-
-    const hashedToken =
-      crypto
-      .createHash("sha256")
-      .update(token)
-      .digest("hex");
-
 
     const user = await User.findOne({
-      passwordResetToken: hashedToken,
-      passwordResetExpiry: {
-        $gt: Date.now(),
-      },
-    })
-    .select(
-      "+passwordResetToken +passwordResetExpiry"
-    );
-
+      passwordResetToken: hashToken(token),
+      passwordResetExpiry: { $gt: Date.now() },
+    }).select("+passwordResetToken +passwordResetExpiry");
 
     if (!user) {
-      return sendError(
-        res,
-        400,
-        "Reset token is invalid or expired."
-      );
+      return sendError(res, 400, "This reset link is invalid or has expired.", "INVALID_LINK");
     }
 
-
     user.password = password;
-
     user.passwordResetToken = undefined;
-
     user.passwordResetExpiry = undefined;
-
     user.passwordChangedAt = new Date();
     // The reset link reached this address, which is what verification proves.
     user.isEmailVerified = true;
+    // It also proves ownership, so a pause caused by guessing is lifted.
     user.loginAttempts = 0;
     user.lockUntil = undefined;
 
     await user.save();
     await revokeAllSessions(user._id, "Password reset");
+    await alertPasswordChanged(user);
 
-
-    return sendSuccess(
-      res,
-      200,
-      "Password reset successful. Please login again."
-    );
-
-
-  } catch(error) {
-
-    console.error(
-      "RESET_PASSWORD_ERROR:",
-      error
-    );
-
-
-    return sendError(
-      res,
-      500,
-      "Password reset failed."
-    );
-
+    return sendSuccess(res, 200, "Your password has been changed. Sign in with the new one.");
+  } catch (error) {
+    console.error("RESET_PASSWORD_ERROR:", error);
+    return sendError(res, 500, "Password reset failed.");
   }
 };
 

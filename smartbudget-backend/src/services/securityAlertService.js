@@ -49,6 +49,16 @@ export const alertAccountLocked = (user) =>
     "Several wrong passwords were entered for your account, so sign-in is paused for 15 minutes. If this was not you, reset your password."
   );
 
+export const alertPasswordChanged = async (user) => {
+  if (user.notificationSettings?.security?.passwordChanges === false) return;
+
+  await alert(
+    user,
+    "Password changed",
+    "The password on your account was changed and every device was signed out. If this was not you, reset your password now."
+  );
+};
+
 // Call before the new session is stored. The first device on an account is not news.
 export const alertIfNewDevice = async (user, userAgent = "") => {
   try {

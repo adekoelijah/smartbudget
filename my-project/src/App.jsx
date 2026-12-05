@@ -24,6 +24,8 @@ const VerifyEmail = lazy(() => import("./pages/auth/VerifyEmail.jsx"));
 const EmailVerificationSuccess = lazy(() => import("./pages/auth/EmailVerificationSuccess.jsx"));
 const ForgotPassword = lazy(() => import("./pages/auth/ForgotPassword.jsx"));
 const ResetPassword = lazy(() => import("./pages/auth/ResetPassword.jsx"));
+const Privacy = lazy(() => import("./pages/legal/Privacy.jsx"));
+const Terms = lazy(() => import("./pages/legal/Terms.jsx"));
 const AuthSuccess = lazy(() => import("./pages/auth/AuthSuccess.jsx"));
 
 /* =========================================================
@@ -124,6 +126,8 @@ const SavingsInsightsPage = lazy(
       "./pages/SmartSave/components/SavingsInsights/SavingsInsightsPage.jsx"
     )
 );
+const StatementPage = lazy(() => import("./pages/SmartSave/components/Statement/StatementPage.jsx"));
+
 const SavingPlansPage = lazy(
   () =>
     import(
@@ -262,6 +266,9 @@ const App = () => {
           element={<ResetPassword />}
         />
 
+        <Route path="/privacy" element={<Privacy />} />
+        <Route path="/terms" element={<Terms />} />
+
         <Route
           path="/auth/success"
           element={<AuthSuccess />}
@@ -398,6 +405,7 @@ const App = () => {
     path="plans"
     element={<SavingPlansPage />}
   />
+  <Route path="statement" element={<StatementPage />} />
 
   {/* -----------------------------------------
       Emergency Fund

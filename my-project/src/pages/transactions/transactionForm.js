@@ -3,8 +3,8 @@ import { MAX_AMOUNT, parseAmount } from "../../utils/amountInput.js";
 // Rules for adding and editing a transaction. The limits mirror the server's.
 
 export const CATEGORIES = Object.freeze({
-  expense: ["Food", "Transport", "Rent", "Utilities", "Bills", "Shopping", "Health", "Education", "Entertainment", "Other"],
-  income: ["Salary", "Freelance", "Business", "Investment", "Gift", "Other"],
+  expense: ["Food", "Transport", "Rent", "Utilities", "Bills", "Shopping", "Health", "Education", "Entertainment", "Savings", "Other"],
+  income: ["Salary", "Freelance", "Business", "Investment", "Gift", "Refund", "Savings", "Other"],
 });
 
 export const TITLE_LIMIT = 120;

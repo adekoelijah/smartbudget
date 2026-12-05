@@ -390,7 +390,7 @@ Content-Type: application/json
 | 403 | `ACCOUNT_DISABLED` | Password correct, account suspended or inactive |
 | 429 | `RATE_LIMITED` | Too many requests; `retryAfter` is in seconds |
 
-A sign-in from an unfamiliar browser and system adds a security notification and sends an email, unless `notificationSettings.security.newLogin` is `false`. Failed Google sign-ins return to `/login?error=<code>`.
+A sign-in from an unfamiliar browser and system adds a security notification and sends an email, unless `notificationSettings.security.newLogin` is `false`. Failed Google sign-ins return to `/login?error=<code>`. `/auth/success` accepts a token only in a tab where "Continue with Google" was pressed in the last 10 minutes, and checks it with `/auth/me` before storing it, so a crafted link cannot sign a visitor into another account.
 
 ### Signup and verification
 
@@ -398,6 +398,9 @@ A sign-in from an unfamiliar browser and system adds a security notification and
 - `resend-verification` gives one reply for unknown, verified and recently sent addresses
 - A dead verification link opened in a browser returns to `/verify-email?error=link`
 - Completing a password reset also verifies the email address
+- `forgot-password` gives one reply for unknown, Google-only and registered addresses, and sends at most one email a minute
+- A password reset or change signs out every device and alerts the owner, unless `notificationSettings.security.passwordChanges` is `false`
+- Reset and verification tokens are hidden in request logs
 
 ### 5. Data Protection
 
