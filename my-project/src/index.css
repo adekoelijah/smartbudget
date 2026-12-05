@@ -28,3 +28,8 @@
   padding: 10px 16px;
   border-radius: 14px;
 }
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
