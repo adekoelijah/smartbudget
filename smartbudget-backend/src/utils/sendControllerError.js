@@ -9,13 +9,14 @@ const sendControllerError = (res, error, fallbackMessage, label) => {
 
     return res.status(400).json({
       success: false,
+      code: "VALIDATION_ERROR",
       message: errors.map((item) => item.message).join(", ") || "Validation failed",
       errors,
     });
   }
 
   if (error?.name === "CastError") {
-    return res.status(400).json({ success: false, message: `Invalid value for ${error.path}` });
+    return res.status(400).json({ success: false, code: "INVALID_VALUE", message: `Invalid value for ${error.path}` });
   }
 
   console.error(label, error);

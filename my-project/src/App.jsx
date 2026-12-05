@@ -58,13 +58,6 @@ const Transactions = lazy(
     )
 );
 
-const AddTransaction = lazy(
-  () =>
-    import(
-      "./pages/transactions/AddTransaction.jsx"
-    )
-);
-
 const Reports = lazy(
   () =>
     import(
@@ -319,9 +312,7 @@ const App = () => {
 
             <Route
               path="add"
-              element={
-                <AddTransaction />
-              }
+              element={<Navigate to="/app/transactions?add=expense" replace />}
             />
 
             {/* =============================================

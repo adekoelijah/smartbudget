@@ -56,7 +56,7 @@ Nothing in the repository runs saving plans, schedules or auto-saves on a timer,
 - Do money arithmetic in integer kobo with `src/utils/money.js`. Read Decimal128 values with `toAmount` from `SavingsForecast/forecast.js`.
 - Do not add together amounts in different currencies.
 - Reuse existing calculations (`forecastGoal`, `assessPlan`) so two pages cannot disagree.
-- Never turn a failed request into an empty list. Show the error with a retry. (`transactionService.getTransactions` still does this; do not use it where it matters.)
+- Never turn a failed request into an empty list. Show the error with a retry.
 
 ## UI
 

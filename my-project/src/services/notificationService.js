@@ -1,256 +1,32 @@
+import api from "./api.js";
 
-import api from "./api";
+// Every call rejects on failure or on an unexpected reply, so a page never mistakes either for "nothing here".
+const unexpected = () => new Error("Unexpected notifications response");
 
-/* =========================================================
-   RESPONSE HANDLER
-========================================================= */
-
-/**
- * Safely unwrap Axios responses.
- *
- * Axios response:
- *
- * {
- *   data: {...},
- *   status: 200,
- *   ...
- * }
- *
- * The notification service only exposes
- * response.data to the context.
- */
-const unwrap = (response) => {
-  if (!response) {
-    throw new Error(
-      "No response received from the server."
-    );
-  }
-
-  if (typeof response.data === "undefined") {
-    throw new Error(
-      "Invalid server response."
-    );
-  }
-
-  return response.data;
+export const listNotifications = async (params) => {
+  const { data } = await api.get("/notifications", { params });
+  if (!Array.isArray(data?.notifications) || !data.pagination) throw unexpected();
+  return data;
 };
 
-/* =========================================================
-   ERROR HANDLER
-========================================================= */
-
-/**
- * Centralized notification API error handler.
- *
- * We intentionally rethrow the original error so that
- * NotificationContext can decide how the UI should react.
- */
-const handleError = (error, label) => {
-  if (
-    error?.code === "ERR_CANCELED" ||
-    error?.name === "CanceledError"
-  ) {
-    console.warn(
-      `${label}: Request cancelled.`
-    );
-
-    return null;
-  }
-
-  console.error(
-    `${label}:`,
-    error?.response?.data ||
-      error?.message ||
-      error
-  );
-
-  throw error;
-};
-
-/* =========================================================
-   GET NOTIFICATIONS
-========================================================= */
-
-/**
- * Fetch notifications for the authenticated user.
- *
- * Supported params can include things such as:
- *
- * {
- *   page: 1,
- *   limit: 20,
- *   unreadOnly: true
- * }
- */
-export const getNotifications = async (
-  params = {}
-) => {
-  try {
-    const response = await api.get(
-      "/notifications",
-      {
-        params,
-      }
-    );
-
-    return unwrap(response);
-  } catch (error) {
-    return handleError(
-      error,
-      "GET_NOTIFICATIONS_ERROR"
-    );
-  }
-};
-
-/* =========================================================
-   GET UNREAD COUNT
-========================================================= */
-
-/**
- * Fetch the backend unread notification count.
- *
- * Example response:
- *
- * {
- *   count: 4
- * }
- */
 export const getUnreadCount = async () => {
-  try {
-    const response = await api.get(
-      "/notifications/unread-count"
-    );
-
-    return unwrap(response);
-  } catch (error) {
-    return handleError(
-      error,
-      "GET_UNREAD_COUNT_ERROR"
-    );
-  }
+  const { data } = await api.get("/notifications/unread-count");
+  if (!Number.isInteger(data?.count)) throw unexpected();
+  return data.count;
 };
 
-/* =========================================================
-   MARK ONE NOTIFICATION AS READ
-========================================================= */
-
-/**
- * Mark a single notification as read.
- */
-export const markAsRead = async (
-  notificationId
-) => {
-  if (!notificationId) {
-    throw new Error(
-      "Notification ID is required."
-    );
-  }
-
-  try {
-    const response = await api.patch(
-      `/notifications/${notificationId}/read`
-    );
-
-    return unwrap(response);
-  } catch (error) {
-    return handleError(
-      error,
-      "MARK_AS_READ_ERROR"
-    );
-  }
+export const markAsRead = async (id) => {
+  await api.patch(`/notifications/${id}/read`);
 };
 
-/* =========================================================
-   MARK ALL NOTIFICATIONS AS READ
-========================================================= */
-
-/**
- * Mark every notification belonging to the
- * authenticated user as read.
- */
 export const markAllAsRead = async () => {
-  try {
-    const response = await api.patch(
-      "/notifications/read-all"
-    );
-
-    return unwrap(response);
-  } catch (error) {
-    return handleError(
-      error,
-      "MARK_ALL_AS_READ_ERROR"
-    );
-  }
+  await api.patch("/notifications/read-all");
 };
 
-/* =========================================================
-   DELETE ONE NOTIFICATION
-========================================================= */
-
-/**
- * Delete a single notification.
- */
-export const deleteNotification = async (
-  notificationId
-) => {
-  if (!notificationId) {
-    throw new Error(
-      "Notification ID is required."
-    );
-  }
-
-  try {
-    const response = await api.delete(
-      `/notifications/${notificationId}`
-    );
-
-    return unwrap(response);
-  } catch (error) {
-    return handleError(
-      error,
-      "DELETE_NOTIFICATION_ERROR"
-    );
-  }
+export const deleteNotification = async (id) => {
+  await api.delete(`/notifications/${id}`);
 };
 
-/* =========================================================
-   CLEAR ALL NOTIFICATIONS
-========================================================= */
-
-/**
- * Delete all notifications belonging to
- * the authenticated user.
- */
-export const clearNotifications =
-  async () => {
-    try {
-      const response = await api.delete(
-        "/notifications"
-      );
-
-      return unwrap(response);
-    } catch (error) {
-      return handleError(
-        error,
-        "CLEAR_NOTIFICATIONS_ERROR"
-      );
-    }
-  };
-
-/* =========================================================
-   SERVICE EXPORT
-========================================================= */
-
-const notificationService = {
-  getNotifications,
-  getUnreadCount,
-
-  markAsRead,
-  markAllAsRead,
-
-  deleteNotification,
-  clearNotifications,
-
+export const clearNotifications = async () => {
+  await api.delete("/notifications");
 };
-
-export default notificationService;

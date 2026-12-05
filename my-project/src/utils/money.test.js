@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addMoney, subtractMoney, sumMoney } from "./money.js";
-import { computeFinancialInsights } from "./financeAI.js";
-import { computeFinancials } from "../pages/dashboard/engine/FinancialEngine.js";
-import { enrichBudget } from "../pages/budgets/budgetMath.js";
+import { normalizeTransactions, summarize } from "../pages/dashboard/dashboardView.js";
+import { enrichBudget } from "../pages/budgets/budgetView.js";
 
 describe("H-16: money arithmetic", () => {
   it("does not drift", () => {
@@ -19,8 +18,7 @@ describe("H-16: money arithmetic", () => {
       { _id: "2", type: "expense", amount: 0.1, date },
       { _id: "3", type: "expense", amount: 0.2, date },
     ];
-    expect(computeFinancialInsights(items, []).net).toBe(0);
-    expect(computeFinancials(items)).toMatchObject({ expense: 0.3, balance: 0 });
+    expect(summarize(normalizeTransactions(items))).toMatchObject({ expense: 0.3, net: 0 });
   });
 });
 

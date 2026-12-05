@@ -1,59 +1,4 @@
-// import api from "./api.js";
-
-// export const getTransactions = async () => {
-//   const res = await api.get("/transactions");
-//   return res.data;
-// };
-
-
-// export const createTransaction = async (data) => {
-//   const res = await api.post("/transactions", data);
-//   return res.data;
-// };
-
-// export const createExpenseTransaction = async (data) => {
-//   // 1. create transaction
-//   const transaction = await api.post("/transactions", data);
-
-//   // 2. sync budget ONLY for expenses
-//   if (data.type === "expense") {
-//     await api.patch("/budgets/sync", {
-//       category: data.category,
-//       amount: Number(data.amount),
-//     });
-//   }
-
-//   return transaction.data;
-// };
-
-// export const updateTransaction = async (id, data) => {
-//   const res = await api.put(`/transactions/${id}`, data);
-//   return res.data;
-// };
-
-// export const deleteTransaction = async (id) => {
-//   const res = await api.delete(`/transactions/${id}`);
-//   return res.data;
-// };
-
-
 import api from "./api.js";
-
-/**
- * Normalize any API response into an array
- */
-const extractArray = (response) => {
-  if (Array.isArray(response)) return response;
-
-  if (Array.isArray(response?.data)) return response.data;
-
-  if (Array.isArray(response?.transactions)) return response.transactions;
-
-  if (Array.isArray(response?.data?.transactions))
-    return response.data.transactions;
-
-  return [];
-};
 
 /**
  * Normalize any API response into an object
@@ -68,20 +13,13 @@ const extractObject = (response) => {
   return response;
 };
 
-/* ================================
-   GET TRANSACTIONS
-================================ */
+// Rejects when the request fails, so a page can tell "no records" from "not loaded".
+export const listTransactions = async () => {
+  const res = await api.get("/transactions");
 
-export const getTransactions = async () => {
-  try {
-    const res = await api.get("/transactions");
+  if (!Array.isArray(res.data)) throw new Error("Unexpected transactions response");
 
-    return extractArray(res.data);
-  } catch (error) {
-    console.error("Failed to fetch transactions:", error);
-
-    return [];
-  }
+  return res.data;
 };
 
 /* ================================

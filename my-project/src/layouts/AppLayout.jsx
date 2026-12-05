@@ -1,644 +1,194 @@
-
-import { useCallback, useEffect, useState } from "react";
 import {
-  Outlet,
-  useLocation,
-  useNavigate,
-} from "react-router-dom";
-
-import {
+  ArrowLeftRight,
+  Bell,
+  FileText,
   LayoutDashboard,
-  CreditCard,
+  LogOut,
+  Menu,
   PieChart,
   PiggyBank,
-  FileText,
   PlusCircle,
   Settings,
-  Menu,
+  Wallet,
   X,
 } from "lucide-react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { Link, NavLink, Outlet } from "react-router-dom";
 
-/* =========================================================
-   NAVIGATION CONFIGURATION
-========================================================= */
+import { useNotifications } from "../context/useNotifications";
+import { useAuth } from "../hooks/useAuth";
+import { useUser } from "../hooks/useUser";
 
-const NAV_ITEMS = [
-  {
-    name: "Dashboard",
-    path: "/app",
-    icon: LayoutDashboard,
-    end: true,
-  },
-  {
-    name: "Transactions",
-    path: "/app/transactions",
-    icon: CreditCard,
-  },
-  {
-    name: "Add Transaction",
-    path: "/app/add",
-    icon: PlusCircle,
-  },
-  {
-    name: "Budgets",
-    path: "/app/budgets",
-    icon: PieChart,
-  },
-  {
-    name: "Smart Save",
-    path: "/app/smart-save",
-    icon: PiggyBank,
-  },
-  {
-    name: "Reports",
-    path: "/app/reports",
-    icon: FileText,
-  },
-  {
-    name: "Settings",
-    path: "/app/settings",
-    icon: Settings,
-  },
+const NAV = [
+  { label: "Dashboard", to: "/app", icon: LayoutDashboard, end: true },
+  { label: "Transactions", to: "/app/transactions", icon: ArrowLeftRight },
+  { label: "Add transaction", to: "/app/add", icon: PlusCircle },
+  { label: "Budgets", to: "/app/budgets", icon: PieChart },
+  { label: "Smart Save", to: "/app/smart-save", icon: PiggyBank },
+  { label: "Reports", to: "/app/reports", icon: FileText },
+  { label: "Notifications", to: "/app/notifications", icon: Bell, unread: true },
+  { label: "Settings", to: "/app/settings", icon: Settings },
 ];
 
-/* =========================================================
-   NAVIGATION ITEM
-========================================================= */
+const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400";
 
-const NavigationItem = ({
-  item,
-  active,
-  onNavigate,
-  mobile = false,
-}) => {
-  const Icon = item.icon;
+const countText = (count) => (count > 99 ? "99+" : count);
 
-  return (
-    <button
-      type="button"
-      onClick={() => onNavigate(item.path)}
-      aria-current={active ? "page" : undefined}
-      className={`
-        group
-        flex
-        w-full
-        items-center
-        gap-3
-        rounded-xl
-        text-left
-        font-medium
-        transition-colors
-        duration-200
-        focus:outline-none
-        focus-visible:ring-2
-        focus-visible:ring-indigo-500
-        ${
-          mobile
-            ? "px-4 py-3 text-sm"
-            : "px-4 py-3 text-[15px]"
-        }
-        ${
-          active
-            ? "bg-indigo-600 text-white shadow-md"
-            : "text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800"
-        }
-      `}
-    >
-      {/* ICON */}
+const Brand = () => (
+  <Link to="/app" className={`flex min-h-10 items-center gap-3 rounded-xl ${FOCUS}`}>
+    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white">
+      <Wallet className="h-5 w-5" aria-hidden="true" />
+    </span>
+    <span className="text-lg font-extrabold tracking-tight text-white">SmartBudget</span>
+  </Link>
+);
 
-      <span
-        className={`
-          flex
-          h-9
-          w-9
-          shrink-0
-          items-center
-          justify-center
-          rounded-lg
-          transition-transform
-          duration-200
-          ${
-            active
-              ? "bg-white/20"
-              : "bg-gray-100 group-hover:scale-105 dark:bg-gray-800"
-          }
-        `}
-        aria-hidden="true"
-      >
-        <Icon size={18} strokeWidth={1.9} />
-      </span>
-
-      {/* LABEL */}
-
-      <span
-        className="
-          flex-1
-          min-w-0
-          truncate
-        "
-      >
-        {item.name}
-      </span>
-
-      {/* ACTIVE INDICATOR */}
-
-      {active && !mobile && (
-        <span
-          className="
-            w-1.5 h-6
-            bg-white/80
-            rounded-full
-            shrink-0
-          "
-          aria-hidden="true"
-        /
-        >
-      )}
-    </button>
-  );
-};
-
-/* =========================================================
-   DESKTOP SIDEBAR
-========================================================= */
-
-const DesktopSidebar = ({
-  currentPath,
-  onNavigate,
-}) => {
-  const isActive = useCallback(
-    (item) => {
-      if (item.end) {
-        return currentPath === item.path;
-      }
-
-      return (
-        currentPath === item.path ||
-        currentPath.startsWith(
-          `${item.path}/`
-        )
-      );
-    },
-    [currentPath]
-  );
+const SidebarContent = ({ unread, onNavigate, close }) => {
+  const { logout } = useAuth();
+  const { user } = useUser();
+  const [leaving, setLeaving] = useState(false);
+  const name = [user?.firstName, user?.lastName].filter(Boolean).join(" ") || "Your account";
 
   return (
-    <aside
-      className="
-        hidden flex-col md:flex
-        w-72
-        bg-white dark:bg-gray-900
-        border-gray-200 dark:border-gray-800 border-r
-        shrink-0
-      "
-      aria-label="Main navigation"
-    >
-      {/* BRAND */}
-
-      <div
-        className="
-          p-6
-          border-gray-200 dark:border-gray-800 border-b
-        "
-      >
-        <p
-          className="
-            font-bold text-indigo-600 text-xl tracking-tight
-          "
-        >
-          SmartBudget
-        </p>
-
-        <p
-          className="
-            mt-1
-            text-gray-500 dark:text-gray-400 text-xs
-          "
-        >
-          Financial Control Center
-        </p>
+    <div className="flex h-full flex-col bg-slate-950">
+      <div className="flex items-center justify-between gap-3 px-5 py-4">
+        <Brand />
+        {close}
       </div>
 
-      {/* NAVIGATION */}
-
-      <nav
-        className="
-          flex-1 overflow-y-auto
-          p-4
-        "
-      >
-        <p
-          className="
-            mb-3 px-2
-            font-semibold text-gray-400 text-xs uppercase tracking-widest
-          "
-        >
-          Main Menu
-        </p>
-
-        <div
-          className="
-            flex flex-col
-            gap-1
-          "
-        >
-          {NAV_ITEMS.map((item) => (
-            <NavigationItem
-              key={item.path}
-              item={item}
-              active={isActive(item)}
-              onNavigate={onNavigate}
-            />
+      <nav aria-label="Main" className="flex-1 overflow-y-auto px-3 py-2">
+        <ul className="space-y-1">
+          {NAV.map(({ label, to, icon: Icon, end, unread: showsUnread }) => (
+            <li key={to}>
+              <NavLink
+                to={to}
+                end={end}
+                onClick={onNavigate}
+                className={({ isActive }) =>
+                  `flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition ${FOCUS} ${isActive ? "bg-white/10 text-white shadow-[inset_3px_0_0_0] shadow-blue-500" : "text-slate-400 hover:bg-white/5 hover:text-white"}`
+                }
+              >
+                <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                <span className="min-w-0 flex-1 truncate">{label}</span>
+                {showsUnread && unread > 0 && (
+                  <span className="rounded-full bg-blue-600 px-2 py-0.5 text-xs font-bold text-white">
+                    {countText(unread)}
+                    <span className="sr-only"> unread</span>
+                  </span>
+                )}
+              </NavLink>
+            </li>
           ))}
-        </div>
+        </ul>
       </nav>
 
-      {/* FOOTER */}
-
-      <div
-        className="
-          px-6 py-4
-          border-gray-200 dark:border-gray-800 border-t
-        "
-      >
-        <p
-          className="
-            text-gray-400 text-xs
-          "
+      <div className="border-t border-white/10 p-3">
+        <div className="flex items-center gap-3 px-2 py-2">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-sm font-bold text-white" aria-hidden="true">
+            {name.charAt(0).toUpperCase()}
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold text-white">{name}</p>
+            <p className="truncate text-xs text-slate-400">{user?.email}</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          disabled={leaving}
+          onClick={() => {
+            setLeaving(true);
+            logout();
+          }}
+          className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-semibold text-slate-400 hover:bg-white/5 hover:text-white disabled:opacity-50 ${FOCUS}`}
         >
-          © {new Date().getFullYear()} SmartBudget
-        </p>
+          <LogOut className="h-5 w-5" aria-hidden="true" />
+          {leaving ? "Signing out…" : "Sign out"}
+        </button>
       </div>
-    </aside>
-  );
-};
-
-/* =========================================================
-   MOBILE HEADER
-========================================================= */
-
-const MobileHeader = ({
-  onOpenMenu,
-}) => {
-  return (
-    <header
-      className="
-        md:hidden top-0 z-40 fixed inset-x-0 flex justify-between items-center
-        h-16
-        px-4
-        bg-white dark:bg-gray-900
-        border-gray-200 dark:border-gray-800 border-b
-      "
-    >
-      <button
-        type="button"
-        onClick={onOpenMenu}
-        aria-label="Open navigation menu"
-        aria-haspopup="dialog"
-        className="
-          p-2
-          text-gray-800 dark:text-white
-          hover:bg-gray-100 dark:hover:bg-gray-800
-          rounded-xl focus:outline-none
-          transition-colors
-          focus-visible:ring-2 focus-visible:ring-indigo-500
-        "
-      >
-        <Menu
-          className="
-            w-6 h-6
-          "
-          aria-hidden="true"
-        /
-        >
-      </button>
-
-      <p
-        className="
-          font-semibold text-indigo-600 tracking-tight
-        "
-      >
-        SmartBudget
-      </p>
-
-      {/* BALANCER */}
-
-      <div
-        className="
-          w-10 h-10
-        "
-        aria-hidden="true"
-      /
-      >
-    </header>
-  );
-};
-
-/* =========================================================
-   MOBILE DRAWER
-========================================================= */
-
-const MobileDrawer = ({
-  open,
-  currentPath,
-  onClose,
-  onNavigate,
-}) => {
-  const isActive = useCallback(
-    (item) => {
-      if (item.end) {
-        return currentPath === item.path;
-      }
-
-      return (
-        currentPath === item.path ||
-        currentPath.startsWith(
-          `${item.path}/`
-        )
-      );
-    },
-    [currentPath]
-  );
-
-  /* =======================================================
-     BODY SCROLL LOCK
-  ======================================================= */
-
-  useEffect(() => {
-    if (!open) {
-      return undefined;
-    }
-
-    const originalOverflow =
-      document.body.style.overflow;
-
-    document.body.style.overflow =
-      "hidden";
-
-    return () => {
-      document.body.style.overflow =
-        originalOverflow;
-    };
-  }, [open]);
-
-  /* =======================================================
-     ESCAPE KEY
-  ======================================================= */
-
-  useEffect(() => {
-    if (!open) {
-      return undefined;
-    }
-
-    const handleKeyDown = (event) => {
-      if (event.key === "Escape") {
-        onClose();
-      }
-    };
-
-    window.addEventListener(
-      "keydown",
-      handleKeyDown
-    );
-
-    return () => {
-      window.removeEventListener(
-        "keydown",
-        handleKeyDown
-      );
-    };
-  }, [open, onClose]);
-
-  if (!open) {
-    return null;
-  }
-
-  return (
-    <div
-      className="
-        md:hidden z-[100] fixed inset-0
-      "
-      role="dialog"
-      aria-modal="true"
-      aria-label="Mobile navigation"
-    >
-      {/* BACKDROP */}
-
-      <button
-        type="button"
-        aria-label="Close navigation menu"
-        onClick={onClose}
-        className="
-          absolute inset-0
-          w-full h-full
-          bg-black/60
-          focus:outline-none
-          backdrop-blur-[1px]
-          cursor-default
-        "
-        /
-      >
-
-      {/* DRAWER */}
-
-      <aside
-        className="
-          z-10 relative flex flex-col
-          w-[min(18rem,85vw)] h-full
-          bg-white dark:bg-gray-900
-          shadow-2xl
-        "
-      >
-        {/* HEADER */}
-
-        <div
-          className="
-            flex justify-between items-center
-            h-16
-            px-5
-            border-gray-200 dark:border-gray-800 border-b
-            shrink-0
-          "
-        >
-          <div>
-            <h2
-              className="
-                font-bold text-indigo-600 tracking-tight
-              "
-            >
-              SmartBudget
-            </h2>
-
-            <p
-              className="
-                mt-0.5
-                text-[11px] text-gray-400
-              "
-            >
-              Financial Control Center
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close navigation menu"
-            className="
-              p-2
-              text-gray-700 dark:text-gray-200
-              hover:bg-gray-100 dark:hover:bg-gray-800
-              rounded-xl focus:outline-none
-              transition-colors
-              focus-visible:ring-2 focus-visible:ring-indigo-500
-            "
-          >
-            <X
-              className="
-                w-6 h-6
-              "
-              aria-hidden="true"
-            /
-            >
-          </button>
-        </div>
-
-        {/* NAVIGATION */}
-
-        <nav
-          className="
-            flex-1 overflow-y-auto
-            p-3
-          "
-        >
-          <div
-            className="
-              flex flex-col
-              gap-1
-            "
-          >
-            {NAV_ITEMS.map((item) => (
-              <NavigationItem
-                key={item.path}
-                item={item}
-                active={isActive(item)}
-                onNavigate={onNavigate}
-                mobile
-              />
-            ))}
-          </div>
-        </nav>
-
-        {/* FOOTER */}
-
-        <div
-          className="
-            px-5 py-4
-            border-gray-200 dark:border-gray-800 border-t
-            shrink-0
-          "
-        >
-          <p
-            className="
-              text-gray-400 text-xs
-            "
-          >
-            © {new Date().getFullYear()} SmartBudget
-          </p>
-        </div>
-      </aside>
     </div>
   );
 };
 
-/* =========================================================
-   APP LAYOUT
-========================================================= */
+// A native modal dialog traps focus, closes on Escape and returns focus.
+const Drawer = ({ unread, onClose }) => {
+  const ref = useRef(null);
 
-const AppLayout = () => {
-  const navigate = useNavigate();
-  const location = useLocation();
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    if (!dialog.open) dialog.showModal();
 
-  const [
-    mobileMenuOpen,
-    setMobileMenuOpen,
-  ] = useState(false);
+    // The permanent sidebar takes over on wide screens.
+    const wide = window.matchMedia("(min-width: 64rem)");
+    const leave = () => wide.matches && onClose();
+    wide.addEventListener("change", leave);
 
-  /* =======================================================
-     NAVIGATION
-  ======================================================= */
-
-  const handleNavigate = useCallback(
-    (path) => {
-      setMobileMenuOpen(false);
-      navigate(path);
-    },
-    [navigate]
-  );
-
-  /* =======================================================
-     CLOSE MOBILE MENU WHEN ROUTE CHANGES
-  ======================================================= */
-
+    return () => {
+      wide.removeEventListener("change", leave);
+      dialog.close();
+    };
+  }, [onClose]);
 
   return (
-    <div
-      className="
-        flex
-        min-h-screen
-        bg-gray-50 dark:bg-gray-950
-      "
+    <dialog
+      ref={ref}
+      aria-label="Navigation menu"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onMouseDown={(event) => event.target === ref.current && onClose()}
+      className="m-0 h-dvh max-h-none w-[min(18rem,85vw)] max-w-none bg-slate-950 p-0 backdrop:bg-slate-950/60"
     >
-      {/* DESKTOP SIDEBAR */}
-
-      <DesktopSidebar
-        currentPath={
-          location.pathname
-        }
-        onNavigate={
-          handleNavigate
-        }
-      />
-
-      {/* MOBILE HEADER */}
-
-      <MobileHeader
-        onOpenMenu={() =>
-          setMobileMenuOpen(true)
+      <SidebarContent
+        unread={unread}
+        onNavigate={onClose}
+        close={
+          <button type="button" onClick={onClose} aria-label="Close menu" className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-300 hover:bg-white/10 ${FOCUS}`}>
+            <X className="h-5 w-5" aria-hidden="true" />
+          </button>
         }
       />
+    </dialog>
+  );
+};
 
-      {/* MOBILE DRAWER */}
+const closeNothing = () => {};
 
-      <MobileDrawer
-        open={mobileMenuOpen}
-        currentPath={
-          location.pathname
-        }
-        onClose={() =>
-          setMobileMenuOpen(false)
-        }
-        onNavigate={
-          handleNavigate
-        }
-      />
+const AppLayout = () => {
+  const { unreadCount = 0 } = useNotifications();
+  const [open, setOpen] = useState(false);
+  // Stable, so the drawer effect does not reopen it on every render.
+  const close = useCallback(() => setOpen(false), []);
 
-      {/* MAIN CONTENT */}
+  return (
+    <div className="min-h-screen bg-slate-50 lg:flex">
+      <a href="#content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-xl focus:bg-white focus:px-4 focus:py-3 focus:text-sm focus:font-bold focus:shadow-lg">
+        Skip to content
+      </a>
 
-      <main
-        className="
-          flex-1
-          min-w-0
-          pt-16 md:pt-0
-        "
-      >
-        <div
-          className="
-            min-h-screen
-            p-4 md:p-6
-          "
-        >
-          <Outlet />
-        </div>
+      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 lg:block">
+        <SidebarContent unread={unreadCount} onNavigate={closeNothing} />
+      </aside>
+
+      <header className="sticky top-0 z-40 flex h-16 items-center justify-between gap-3 bg-slate-950 px-4 lg:hidden">
+        <button type="button" onClick={() => setOpen(true)} aria-label="Open menu" aria-haspopup="dialog" className={`flex h-10 w-10 items-center justify-center rounded-xl text-white hover:bg-white/10 ${FOCUS}`}>
+          <Menu className="h-6 w-6" aria-hidden="true" />
+        </button>
+        <Brand />
+        <Link to="/app/notifications" aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"} className={`relative flex h-10 w-10 items-center justify-center rounded-xl text-white hover:bg-white/10 ${FOCUS}`}>
+          <Bell className="h-5 w-5" aria-hidden="true" />
+          {unreadCount > 0 && (
+            <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-blue-600 px-1 text-center text-xs font-bold leading-5" aria-hidden="true">
+              {countText(unreadCount)}
+            </span>
+          )}
+        </Link>
+      </header>
+
+      {open && <Drawer unread={unreadCount} onClose={close} />}
+
+      <main id="content" className="min-w-0 flex-1">
+        <Outlet />
       </main>
     </div>
   );

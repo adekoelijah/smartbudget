@@ -1,33 +1,16 @@
 import api from "./api.js";
 
-// 📥 GET ALL
-// export const getBudgets = async () => {
-//   const res = await api.get("/budgets");
-//   return res.data;
-// };
-
+// Rejects on anything but a list, so a bad reply is never shown as "no budgets".
 export const getBudgets = async () => {
   const res = await api.get("/budgets");
 
-  return Array.isArray(res.data)
-    ? res.data
-    : res.data?.budgets || [];
-};
+  if (!Array.isArray(res.data)) throw new Error("Unexpected budgets response");
 
-// ➕ CREATE
-export const createBudget = async (data) => {
-  const res = await api.post("/budgets", data);
   return res.data;
 };
 
-// ✏️ UPDATE
-export const updateBudget = async (id, data) => {
-  const res = await api.put(`/budgets/${id}`, data);
-  return res.data;
-};
+export const createBudget = async (data) => (await api.post("/budgets", data)).data;
 
-// 🗑 DELETE
-export const deleteBudget = async (id) => {
-  const res = await api.delete(`/budgets/${id}`);
-  return res.data;
-};
+export const updateBudget = async (id, data) => (await api.put(`/budgets/${id}`, data)).data;
+
+export const deleteBudget = async (id) => (await api.delete(`/budgets/${id}`)).data;

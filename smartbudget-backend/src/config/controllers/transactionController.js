@@ -9,11 +9,6 @@ import {
 } from "../../services/notificationService.js";
 
 /* ===============================
-   BUDGET SYNC
-================================= */
-
-
-/* ===============================
    SOCKET EMITTER
 ================================= */
 
@@ -133,7 +128,7 @@ export const createTransaction = async (
               currency: "NGN",
               maximumFractionDigits: 2,
             }
-          ).format(amount);
+          ).format(transaction.amount);
 
         const isExpense =
           type === "expense";
@@ -146,22 +141,17 @@ export const createTransaction = async (
             : "Income Recorded",
 
           message: isExpense
-            ? `Your expense "${title}" of ${formattedAmount} was successfully recorded.`
-            : `Your income "${title}" of ${formattedAmount} was successfully recorded.`,
+            ? `Your expense "${transaction.title}" of ${formattedAmount} was successfully recorded.`
+            : `Your income "${transaction.title}" of ${formattedAmount} was successfully recorded.`,
 
           metadata: {
             transactionId:
               transaction._id,
             transactionType: type,
-            amount,
-            category,
+            amount: transaction.amount,
+            category: transaction.category,
           },
         });
-
-        console.log(
-          "TRANSACTION_NOTIFICATION_CREATED:",
-          transaction._id.toString()
-        );
       }
     } catch (notificationError) {
       /*
@@ -210,6 +200,8 @@ export const updateTransaction = async (
 
     if (!transaction) {
       return res.status(404).json({
+        success: false,
+        code: "TRANSACTION_NOT_FOUND",
         message: "Transaction not found",
       });
     }
@@ -248,6 +240,8 @@ export const deleteTransaction = async (
 
     if (!deleted) {
       return res.status(404).json({
+        success: false,
+        code: "TRANSACTION_NOT_FOUND",
         message: "Transaction not found",
       });
     }
