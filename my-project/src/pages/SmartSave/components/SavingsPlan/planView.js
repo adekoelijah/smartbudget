@@ -41,7 +41,7 @@ export const isOpen = (plan) => OPEN.includes(plan.status);
 
 const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
-const toGoalSummary = (goal) => ({
+export const toGoalSummary = (goal) => ({
   id: String(goal._id),
   name: goal.name,
   status: goal.status,

@@ -4,6 +4,8 @@ import { Link } from "react-router-dom";
 import { Logo } from "../landing/parts";
 import { LINK } from "../landing/styles";
 
+const FOOT = `inline-flex min-h-10 items-center font-semibold text-slate-600 hover:text-slate-950 ${LINK}`;
+
 // Only protections the app really has.
 const ASSURANCES = [
   { icon: KeyRound, title: "Passwords are never stored as text", text: "They are hashed before they are saved." },
@@ -50,7 +52,11 @@ const AuthLayout = ({ title, description, footer, children }) => (
       </main>
       <footer className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
         <p>© {new Date().getFullYear()} SmartBudget</p>
-        <Link to="/" className={`inline-flex min-h-10 items-center font-semibold text-slate-600 hover:text-slate-950 ${LINK}`}>Back to home</Link>
+        <nav aria-label="Legal and home" className="flex flex-wrap gap-x-4">
+          <Link to="/privacy" className={FOOT}>Privacy</Link>
+          <Link to="/terms" className={FOOT}>Terms</Link>
+          <Link to="/" className={FOOT}>Back to home</Link>
+        </nav>
       </footer>
     </div>
   </div>

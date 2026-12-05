@@ -1,4 +1,8 @@
+import { useLocation } from "react-router-dom";
+
+import { returnPath } from "../../pages/auth/loginForm";
 import { googleLogin } from "../../services/authService";
+import { markGoogleStart } from "../../utils/googleSignIn";
 import { BUTTON } from "../ui/buttonStyles";
 
 const GoogleMark = () => (
@@ -10,11 +14,20 @@ const GoogleMark = () => (
   </svg>
 );
 
-const GoogleButton = ({ disabled }) => (
-  <button type="button" onClick={googleLogin} disabled={disabled} className={`${BUTTON.secondary} h-12 w-full`}>
-    <GoogleMark />
-    Continue with Google
-  </button>
-);
+const GoogleButton = ({ disabled }) => {
+  const { state } = useLocation();
+
+  const start = () => {
+    markGoogleStart(returnPath(state));
+    googleLogin();
+  };
+
+  return (
+    <button type="button" onClick={start} disabled={disabled} className={`${BUTTON.secondary} h-12 w-full`}>
+      <GoogleMark />
+      Continue with Google
+    </button>
+  );
+};
 
 export default GoogleButton;

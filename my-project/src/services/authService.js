@@ -13,6 +13,10 @@ export const googleLogin = () => {
 
 export const getCurrentUser = () => api.get("/auth/me").then(data);
 
+// Checks a token before it is stored. No refresh: a bad token must fail, not be
+// swapped for whatever session the refresh cookie holds.
+export const getUserFor = (token) => api.get("/auth/me", { headers: { Authorization: `Bearer ${token}` }, _smartBudgetRetry: true }).then(data);
+
 export const logoutUser = () => api.post("/auth/logout").then(data);
 
 export const resendVerificationEmail = (email) => api.post("/auth/resend-verification", { email }).then(data);

@@ -43,6 +43,12 @@ refreshToken: {
 },
 
 
+  // Reading a spreadsheet costs more than an ordinary request.
+  statement: {
+    windowMs: 15 * 60 * 1000,
+    maxRequests: 30,
+  },
+
   default: {
     windowMs: 1 * 60 * 1000,
     maxRequests: 100,

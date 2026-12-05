@@ -43,6 +43,12 @@ export const AuthProvider = ({ children }) => {
     [completeLogin]
   );
 
+  // For when the server has already ended the session, as after a password reset.
+  const forgetSession = useCallback(() => {
+    forgetAccount();
+    setToken(null);
+  }, []);
+
   const logout = useCallback(async () => {
     try {
       await logoutUser();
@@ -78,8 +84,8 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   const value = useMemo(
-    () => ({ token, isAuthenticated: Boolean(token), login, logout, completeLogin }),
-    [token, login, logout, completeLogin]
+    () => ({ token, isAuthenticated: Boolean(token), login, logout, completeLogin, forgetSession }),
+    [token, login, logout, completeLogin, forgetSession]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

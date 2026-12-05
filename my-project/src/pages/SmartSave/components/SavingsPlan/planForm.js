@@ -55,14 +55,19 @@ export const parsePlanForm = (values, { plan, startNow = true } = {}) => {
   return { errors, isValid: Object.keys(errors).length === 0, payload };
 };
 
-// Another page can send a goal and a monthly amount here, as ?goal=…&amount=….
+// Another page can send a goal and a monthly amount here, as ?goal=…&amount=…, with an optional &day=….
 // Returns the dialog to open, or null.
 export const resolveHandoff = (params, { goals, plans }) => {
   const goalId = params.get("goal");
   const amount = readAmount(params.get("amount") ?? "");
   if (!goalId || !amount) return null;
 
-  const prefill = { amount: String(amount), frequency: "monthly" };
+  const day = Number(params.get("day"));
+  const prefill = {
+    amount: String(amount),
+    frequency: "monthly",
+    ...(Number.isInteger(day) && day >= 1 && day <= 31 ? { dayOfMonth: String(day) } : {}),
+  };
   const plan = plans.find((item) => isOpen(item) && item.goal?.id === goalId);
   if (plan) return { type: "edit", plan, prefill };
 

@@ -1,6 +1,7 @@
 import {
   Activity,
   BarChart3,
+  FileUp,
   ChevronDown,
   ChevronRight,
   Lightbulb,
@@ -37,6 +38,7 @@ const SMART_SAVE_ROUTES = Object.freeze({
   INSIGHTS: "/app/smart-save/insights",
   STRATEGIES: "/app/smart-save/strategies",
   EMERGENCY_FUND: "/app/smart-save/emergency-fund",
+  STATEMENT: "/app/smart-save/statement",
 });
 
 /* =========================================================
@@ -50,6 +52,14 @@ const SMART_SAVE_NAVIGATION = Object.freeze([
     description: "SmartSave dashboard",
     path: SMART_SAVE_ROUTES.OVERVIEW,
     icon: BarChart3,
+  }),
+
+  Object.freeze({
+    id: "statement",
+    label: "Statement",
+    description: "Analyse a bank statement",
+    path: SMART_SAVE_ROUTES.STATEMENT,
+    icon: FileUp,
   }),
 
   Object.freeze({

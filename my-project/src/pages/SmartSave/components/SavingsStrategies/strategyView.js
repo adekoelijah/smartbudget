@@ -2,6 +2,7 @@
 // monthly amount; saving it is the job of a saving plan.
 
 import { fromMinor, toMinor } from "../../../../utils/money";
+import { kindOf } from "../../../../utils/transactions";
 import { toAmount } from "../SavingsForecast/forecast";
 import { assessPlan } from "../SavingsPlan/planView";
 
@@ -14,7 +15,7 @@ const monthIndex = (date) => date.getUTCFullYear() * 12 + date.getUTCMonth();
 export const monthlyHistory = (transactions, today) => {
   const end = today.y * 12 + today.m;
   const dated = transactions
-    .map((item) => ({ type: item.type, minor: toMinor(toAmount(item.amount)), month: monthIndex(new Date(item.date)) }))
+    .map((item) => ({ type: kindOf(item), minor: toMinor(toAmount(item.amount)), month: monthIndex(new Date(item.date)) }))
     .filter(({ month }) => month < end);
   if (dated.length === 0) return null;
 
@@ -115,4 +116,5 @@ export const suggest = (strategy, choice, { goal, history, today }) => {
   };
 };
 
-export const planLink = (goalId, monthly) => `/app/smart-save/plans?${new URLSearchParams({ goal: goalId, amount: String(monthly) })}`;
+export const planLink = (goalId, monthly, day) =>
+  `/app/smart-save/plans?${new URLSearchParams({ goal: goalId, amount: String(monthly), ...(day ? { day: String(day) } : {}) })}`;

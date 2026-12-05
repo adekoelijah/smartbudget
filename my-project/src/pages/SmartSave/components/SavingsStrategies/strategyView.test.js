@@ -25,6 +25,18 @@ describe("savings strategies", () => {
     expect(monthlyHistory([tx("income", 5, "2025-01-02")], today)).toBeNull();
   });
 
+  it("does not count savings transfers or refunds as spending or income", () => {
+    const moved = monthlyHistory(
+      [
+        tx("income", 1000, "2026-03-01"),
+        { ...tx("expense", 400, "2026-03-02"), category: "Savings" },
+        { ...tx("income", 300, "2026-03-03"), category: "Refund" },
+      ],
+      today
+    );
+    expect(moved).toMatchObject({ income: 1000, expense: 0, surplus: 1000, expenses: [] });
+  });
+
   it("suggests a monthly amount for each strategy", () => {
     expect(run("on_time").monthly).toBe(10000);
     expect(run("income", 10).monthly).toBe(10000);

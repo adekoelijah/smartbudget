@@ -24,7 +24,8 @@ export const returnPath = (state) => {
   return /^\/app(\/|$)/.test(path) ? `${path}${from.search ?? ""}${from.hash ?? ""}` : "/app";
 };
 
-const minutes = (seconds) => {
+export const waitText = (seconds) => {
+  if (!seconds) return "a few minutes";
   const count = Math.max(1, Math.ceil(seconds / 60));
   return count === 1 ? "1 minute" : `${count} minutes`;
 };
@@ -33,7 +34,7 @@ export const describeFailure = ({ status, code, message, retryAfter } = {}) => {
   if (!status) return { text: "We could not reach SmartBudget. Check your connection and try again." };
 
   if (status === 429) {
-    return { text: `Too many sign-in attempts. Try again in ${retryAfter ? minutes(retryAfter) : "a few minutes"}.` };
+    return { text: `Too many sign-in attempts. Try again in ${waitText(retryAfter)}.` };
   }
 
   if (status >= 500) return { text: "Sign-in is unavailable right now. Please try again shortly." };

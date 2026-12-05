@@ -1,62 +1,10 @@
 
 import Transaction from "../../models/Transaction.js";
 import sendControllerError from "../../utils/sendControllerError.js";
-import { recalculateBudgets } from "../../services/budgetSpendingService.js";
-import { getIO } from "../../socket/socket.js";
-import { buildAnalytics } from "../../services/analyticsService.js";
+import runAfterWrite from "../../services/transactionEffects.js";
 import {
   createTransactionNotification,
 } from "../../services/notificationService.js";
-
-/* ===============================
-   SOCKET EMITTER
-================================= */
-
-const emitDashboardUpdates = async (
-  userId,
-  transaction,
-  actionType
-) => {
-  const io = getIO();
-
-  // Dashboard event
-  io.to(userId.toString()).emit(
-    "dashboard:event",
-    {
-      type: actionType,
-      data: transaction,
-    }
-  );
-
-  // Analytics update
-  const analytics =
-    await buildAnalytics(userId);
-
-  io.to(userId.toString()).emit(
-    "analyticsUpdated",
-    analytics
-  );
-};
-
-/* ===============================
-   FOLLOW-UP WORK AFTER A WRITE
-================================= */
-
-// The transaction is already saved by the time this runs, so a failure here
-// must not turn the request into an error: clients would retry and duplicate it.
-const runAfterWrite = async (userId, transaction, actionType) => {
-  try {
-    await recalculateBudgets(userId);
-  } catch (error) {
-    console.error("BUDGET_RECALCULATION_ERROR:", error);
-  }
-
-  try {
-    await emitDashboardUpdates(userId, transaction, actionType);
-  } catch (error) {
-    console.error("DASHBOARD_EMIT_ERROR:", error.message);
-  }
-};
 
 /* ===============================
    GET ALL TRANSACTIONS

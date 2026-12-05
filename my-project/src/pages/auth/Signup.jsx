@@ -14,6 +14,7 @@ import Field from "../../components/ui/Field";
 import { INPUT } from "../../components/ui/inputStyles";
 import { useAuth } from "../../hooks/useAuth";
 import { useSignup } from "../../hooks/useSignup";
+import { isDraft } from "../legal/legalContent";
 import { FIELDS, validateSignup } from "./signupForm";
 
 const EMPTY = Object.freeze(Object.fromEntries(FIELDS.map((name) => [name, ""])));
@@ -84,6 +85,13 @@ const Signup = () => {
           {pending ? null : <ArrowRight className="h-4 w-4" aria-hidden="true" />}
         </button>
       </form>
+
+      {/* Agreement is not claimed for text that is still a draft. */}
+      <p className="mt-3 text-center text-xs leading-5 text-slate-500">
+        {isDraft() ? "Please read our " : "By creating an account you accept our "}
+        <Link to="/terms" className="font-semibold text-blue-700 underline">Terms of use</Link> and{" "}
+        <Link to="/privacy" className="font-semibold text-blue-700 underline">Privacy policy</Link>.
+      </p>
 
       <OrDivider />
       <GoogleButton disabled={pending} />

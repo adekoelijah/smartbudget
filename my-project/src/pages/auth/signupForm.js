@@ -1,6 +1,6 @@
 // Rules for creating an account, kept apart from the markup so they can be tested.
 import { meetsPasswordRules } from "../../utils/passwordRules.js";
-import { normaliseEmail } from "./loginForm.js";
+import { normaliseEmail, waitText } from "./loginForm.js";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // The same names the API accepts: letters in any language, spaces, hyphens, apostrophes and full stops.
@@ -39,10 +39,7 @@ export const toAccount = ({ firstName, lastName, email, password }) => ({
 
 export const describeSignupFailure = ({ status, message, retryAfter } = {}) => {
   if (!status) return "We could not reach SmartBudget. Check your connection and try again.";
-  if (status === 429) {
-    const minutes = Math.max(1, Math.ceil((retryAfter ?? 60) / 60));
-    return `Too many attempts. Try again in ${minutes === 1 ? "1 minute" : `${minutes} minutes`}.`;
-  }
+  if (status === 429) return `Too many attempts. Try again in ${waitText(retryAfter)}.`;
   if (status >= 500) return "Accounts cannot be created right now. Please try again shortly.";
   return message || "Your account could not be created. Check the details and try again.";
 };
