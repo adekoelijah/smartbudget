@@ -16,7 +16,7 @@ import {
 
 import { useNavigate } from "react-router-dom";
 
-import { useNotifications } from "../../../../../context/useNotifications";
+import { useNotifications } from "../../../context/useNotifications";
 
 import { useMemo, useCallback } from "react";
 

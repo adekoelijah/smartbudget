@@ -37,6 +37,7 @@ DEFAULT NOTIFICATION SETTINGS
 
 const DEFAULT_NOTIFICATION_SETTINGS = {
   financial: {
+    transactionAlerts: true,
     spendingAlerts: true,
     budgetWarnings: true,
     billReminders: true,

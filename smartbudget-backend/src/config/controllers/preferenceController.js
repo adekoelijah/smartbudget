@@ -107,12 +107,7 @@ export const updatePreferences = async (req, res) => {
       settings: preferences,
     });
   } catch (error) {
-    console.error("UPDATE_PREFERENCES_ERROR:", error);
-
-    return res.status(500).json({
-      success: false,
-      message: "Unable to update preferences.",
-    });
+    return sendControllerError(res, error, "Unable to update preferences.", "UPDATE_PREFERENCES_ERROR:");
   }
 };
 

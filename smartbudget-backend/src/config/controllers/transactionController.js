@@ -124,43 +124,45 @@ export const createTransaction = async (
     ================================= */
 
     try {
-      const formattedAmount =
-        new Intl.NumberFormat(
-          "en-NG",
-          {
-            style: "currency",
-            currency: "NGN",
-            maximumFractionDigits: 2,
-          }
-        ).format(amount);
+      if (req.user.notificationSettings?.financial?.transactionAlerts !== false) {
+        const formattedAmount =
+          new Intl.NumberFormat(
+            "en-NG",
+            {
+              style: "currency",
+              currency: "NGN",
+              maximumFractionDigits: 2,
+            }
+          ).format(amount);
 
-      const isExpense =
-        type === "expense";
+        const isExpense =
+          type === "expense";
 
-      await createTransactionNotification({
-        userId: req.user._id,
+        await createTransactionNotification({
+          userId: req.user._id,
 
-        title: isExpense
-          ? "Expense Recorded"
-          : "Income Recorded",
+          title: isExpense
+            ? "Expense Recorded"
+            : "Income Recorded",
 
-        message: isExpense
-          ? `Your expense "${title}" of ${formattedAmount} was successfully recorded.`
-          : `Your income "${title}" of ${formattedAmount} was successfully recorded.`,
+          message: isExpense
+            ? `Your expense "${title}" of ${formattedAmount} was successfully recorded.`
+            : `Your income "${title}" of ${formattedAmount} was successfully recorded.`,
 
-        metadata: {
-          transactionId:
-            transaction._id,
-          transactionType: type,
-          amount,
-          category,
-        },
-      });
+          metadata: {
+            transactionId:
+              transaction._id,
+            transactionType: type,
+            amount,
+            category,
+          },
+        });
 
-      console.log(
-        "TRANSACTION_NOTIFICATION_CREATED:",
-        transaction._id.toString()
-      );
+        console.log(
+          "TRANSACTION_NOTIFICATION_CREATED:",
+          transaction._id.toString()
+        );
+      }
     } catch (notificationError) {
       /*
        * IMPORTANT:

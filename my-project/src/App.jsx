@@ -4,6 +4,7 @@ import {
 } from "react";
 
 import {
+  Navigate,
   Route,
   Routes,
 } from "react-router-dom";
@@ -165,14 +166,7 @@ const ProfileSettings = lazy(
 const SecuritySettings = lazy(
   () =>
     import(
-      "./pages/settings/components/sections/SecuritySettingsContainer.jsx"
-    )
-);
-
-const NotificationSettings = lazy(
-  () =>
-    import(
-      "./pages/settings/components/sections/NotificationSettings.jsx"
+      "./pages/settings/components/sections/SecuritySettings.jsx"
     )
 );
 
@@ -180,13 +174,6 @@ const PreferenceSettings = lazy(
   () =>
     import(
       "./pages/settings/components/sections/PreferenceSettings.jsx"
-    )
-);
-
-const BillingSettings = lazy(
-  () =>
-    import(
-      "./pages/settings/components/sections/BillingSettings.jsx"
     )
 );
 
@@ -462,7 +449,7 @@ const App = () => {
               <Route
                 index
                 element={
-                  <ProfileSettings />
+                  <Navigate to="/app/settings/profile" replace />
                 }
               />
 
@@ -480,12 +467,7 @@ const App = () => {
                 }
               />
 
-              <Route
-                path="notifications"
-                element={
-                  <NotificationSettings />
-                }
-              />
+              <Route path="notifications" element={<Navigate to="/app/settings/preferences" replace />} />
 
               <Route
                 path="preferences"
@@ -494,12 +476,7 @@ const App = () => {
                 }
               />
 
-              <Route
-                path="billing"
-                element={
-                  <BillingSettings />
-                }
-              />
+              <Route path="billing" element={<Navigate to="/app/settings/profile" replace />} />
 
             </Route>
 

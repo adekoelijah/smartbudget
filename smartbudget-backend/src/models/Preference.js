@@ -16,6 +16,17 @@ const regionalSchema = new mongoose.Schema(
     timezone: {
       type: String,
       default: "Africa/Lagos",
+      validate: {
+        validator(value) {
+          try {
+            new Intl.DateTimeFormat("en-US", { timeZone: value });
+            return true;
+          } catch {
+            return false;
+          }
+        },
+        message: "Choose a valid time zone",
+      },
     },
 
     dateFormat: {

@@ -21,7 +21,6 @@ import {
    PREFERENCES
 ============================================================ */
 
-import usePreferences from "../settings/hooks/usePreferences";
 
 
 /* ============================================================
@@ -159,16 +158,6 @@ const Dashboard = () => {
   const navigate = useNavigate();
 
   /* ==========================================================
-     PREFERENCES
-  ========================================================== */
-
-  const {
-    preferences,
-    loading: preferencesLoading,
-    error: preferencesError,
-  } = usePreferences();
-
-  /* ==========================================================
      USER
   ========================================================== */
 
@@ -243,13 +232,8 @@ const Dashboard = () => {
      PREFERENCE VALUES
   ========================================================== */
 
-  const currency =
-    preferences?.regional?.currency ??
-    "NGN";
-
-  const language =
-    preferences?.regional?.language ??
-    "en";
+  // Amounts are recorded in naira; changing a symbol would not convert them.
+  const currency = "NGN";
 
   /* ==========================================================
      LOAD TRANSACTIONS
@@ -336,20 +320,6 @@ const Dashboard = () => {
       );
     };
   }, []);
-
-  /* ==========================================================
-     DOCUMENT LANGUAGE
-  ========================================================== */
-
-  useEffect(() => {
-    if (
-      typeof document !== "undefined" &&
-      language
-    ) {
-      document.documentElement.lang =
-        language;
-    }
-  }, [language]);
 
   /* ==========================================================
      FINANCIAL ENGINE
@@ -707,10 +677,7 @@ const Dashboard = () => {
      LOADING STATE
   ========================================================== */
 
-  if (
-    loading ||
-    preferencesLoading
-  ) {
+  if (loading) {
     return (
       <div
         className="
@@ -801,39 +768,15 @@ const Dashboard = () => {
 
         <DashboardHeader
           user={user}
-          preferences={preferences}
           status={{
             isOnline,
             lastSync,
           }}
-          loading={
-            loading ||
-            preferencesLoading
-          }
+          loading={loading}
           syncing={refreshing}
           onRefresh={handleRefresh}
           onExport={handleExport}
         />
-
-        {/* ==================================================
-            PREFERENCE ERROR
-        ================================================== */}
-
-        {preferencesError && (
-          <div
-            className="
-              px-4 py-3
-              text-amber-800 text-sm
-              bg-amber-50
-              border border-amber-200 rounded-2xl
-            "
-            role="status"
-          >
-            Some preferences could not
-            be synchronized. Your saved
-            settings are being used.
-          </div>
-        )}
 
         {/* ==================================================
             KPI STATS

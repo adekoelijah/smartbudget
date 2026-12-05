@@ -1,3 +1,4 @@
+import { listSessions, revokeOtherSessions, revokeSession } from "../config/controllers/sessionController.js";
 
 
 // import express from "express";
@@ -89,6 +90,11 @@ router.post(
 /* PROTECTED */
 router.get("/me", protect, asyncHandler(getCurrentUser));
 router.put("/change-password", protect, rateLimit("changePassword"), asyncHandler(changePassword));
+
+/* SIGNED-IN DEVICES */
+router.get("/sessions", protect, asyncHandler(listSessions));
+router.post("/sessions/revoke-others", protect, asyncHandler(revokeOtherSessions));
+router.delete("/sessions/:sessionId", protect, asyncHandler(revokeSession));
 
 export default router;
 

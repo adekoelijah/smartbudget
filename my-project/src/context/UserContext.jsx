@@ -12,8 +12,6 @@ import {
 
 import {
   updateUserProfile,
-  updateUserAvatar,
-  updateNotificationSettings,
 } from "../services/userService";
 
 import {
@@ -21,12 +19,6 @@ import {
 } from "../hooks/useAuth";
 
 import { UserContext } from "./userContextObject";
-
-/* =========================================================
-   CONTEXT
-========================================================= */
-
-
 
 /* =========================================================
    CONSTANTS
@@ -124,11 +116,6 @@ export const UserProvider = ({
   const [
     updatingProfile,
     setUpdatingProfile,
-  ] = useState(false);
-
-  const [
-    updatingAvatar,
-    setUpdatingAvatar,
   ] = useState(false);
 
   const [error, setError] = useState(null);
@@ -362,134 +349,6 @@ export const UserProvider = ({
   );
 
   /* =======================================================
-     UPDATE AVATAR
-  ======================================================= */
-
-  const updateAvatar = useCallback(
-    async (file) => {
-      try {
-        setUpdatingAvatar(true);
-        setError(null);
-
-        const formData =
-          new FormData();
-
-        formData.append(
-          "avatar",
-          file
-        );
-
-        const response =
-          await updateUserAvatar(
-            formData
-          );
-
-        const updatedUser =
-          response?.user ||
-          response?.data?.user ||
-          response;
-
-        if (
-          !updatedUser ||
-          typeof updatedUser !== "object"
-        ) {
-          throw new Error(
-            "Invalid avatar response"
-          );
-        }
-
-        setCurrentUser(updatedUser);
-
-        return {
-          success: true,
-          user: updatedUser,
-        };
-      } catch (error) {
-        const message =
-          getErrorMessage(
-            error,
-            "Avatar update failed"
-          );
-
-        console.error(
-          "UPDATE_AVATAR_ERROR:",
-          error
-        );
-
-        setError(message);
-
-        return {
-          success: false,
-          message,
-        };
-      } finally {
-        setUpdatingAvatar(false);
-      }
-    },
-    [setCurrentUser]
-  );
-
-  /* =======================================================
-     UPDATE NOTIFICATION SETTINGS
-  ======================================================= */
-
-  const updateNotifications =
-    useCallback(
-      async (settings) => {
-        try {
-          setError(null);
-
-          const response =
-            await updateNotificationSettings(
-              settings
-            );
-
-          const updatedUser =
-            response?.user ||
-            response?.data?.user ||
-            response;
-
-          if (
-            !updatedUser ||
-            typeof updatedUser !== "object"
-          ) {
-            throw new Error(
-              "Invalid notification settings response"
-            );
-          }
-
-          setCurrentUser(
-            updatedUser
-          );
-
-          return {
-            success: true,
-            user: updatedUser,
-          };
-        } catch (error) {
-          const message =
-            getErrorMessage(
-              error,
-              "Notification update failed"
-            );
-
-          console.error(
-            "UPDATE_NOTIFICATION_SETTINGS_ERROR:",
-            error
-          );
-
-          setError(message);
-
-          return {
-            success: false,
-            message,
-          };
-        }
-      },
-      [setCurrentUser]
-    );
-
-  /* =======================================================
      CLEAR USER
   ======================================================= */
 
@@ -564,14 +423,11 @@ export const UserProvider = ({
       user,
       loading,
       updatingProfile,
-      updatingAvatar,
       error,
 
       refreshUser,
 
       updateProfile,
-      updateAvatar,
-      updateNotifications,
 
       clearUser,
     }),
@@ -579,12 +435,9 @@ export const UserProvider = ({
       user,
       loading,
       updatingProfile,
-      updatingAvatar,
       error,
       refreshUser,
       updateProfile,
-      updateAvatar,
-      updateNotifications,
       clearUser,
     ]
   );

@@ -201,13 +201,13 @@ const DesktopSidebar = ({
           border-gray-200 dark:border-gray-800 border-b
         "
       >
-        <h1
+        <p
           className="
             font-bold text-indigo-600 text-xl tracking-tight
           "
         >
           SmartBudget
-        </h1>
+        </p>
 
         <p
           className="
@@ -313,13 +313,13 @@ const MobileHeader = ({
         >
       </button>
 
-      <h1
+      <p
         className="
           font-semibold text-indigo-600 tracking-tight
         "
       >
         SmartBudget
-      </h1>
+      </p>
 
       {/* BALANCER */}
 
