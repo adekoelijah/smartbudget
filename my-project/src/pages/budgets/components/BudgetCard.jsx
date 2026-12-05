@@ -1,130 +1,94 @@
+import { AlertTriangle, CheckCircle2, OctagonAlert, Pencil, Trash2 } from "lucide-react";
+import { useId } from "react";
 
+import { BUTTON } from "../../../components/ui/buttonStyles";
+import { formatDay } from "../../dashboard/dashboardView";
+import { naira } from "../../../utils/naira";
+import { categoryOf, dailyAllowance } from "../budgetView";
+import BudgetBar from "./BudgetBar";
 
+const TONES = {
+  safe: { icon: CheckCircle2, badge: "bg-emerald-50 text-emerald-800", bar: "bg-emerald-600" },
+  warning: { icon: AlertTriangle, badge: "bg-amber-50 text-amber-800", bar: "bg-amber-500" },
+  critical: { icon: OctagonAlert, badge: "bg-red-50 text-red-800", bar: "bg-red-600" },
+};
+const SHOWN = 5;
 
-import { motion } from "framer-motion";
-import {
-  Pencil,
-  Trash2,
-  Wallet,
-  TrendingUp,
-  AlertTriangle,
-} from "lucide-react";
-
-const BudgetCard = ({ budget, onEdit, onDelete }) => {
-  const spent = budget.spent || 0;
-  const limit = budget.limit || 0;
-
-  const percent = limit > 0 ? Math.min((spent / limit) * 100, 100) : 0;
-
-  const isDanger = percent >= 80;
-  const isMid = percent >= 50 && percent < 80;
-
-  const progressColor = isDanger
-    ? "from-red-500 to-red-400"
-    : isMid
-    ? "from-yellow-500 to-orange-400"
-    : "from-emerald-500 to-green-400";
-
-  const safeEdit = () => {
-    if (typeof onEdit === "function") {
-      onEdit(budget);
-    }
-  };
-
-  const safeDelete = () => {
-    if (typeof onDelete === "function") {
-      onDelete(budget._id);
-    }
-  };
+const Expenses = ({ items }) => {
+  if (items.length === 0) return <p className="py-2.5 text-sm text-slate-500">No expenses in this category yet this month.</p>;
 
   return (
-    <motion.div
-      whileHover={{ y: -4, scale: 1.01 }}
-      className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#0f172a] p-5 shadow-xl"
-    >
-      {/* Glow */}
-      <div className="absolute top-0 right-0 h-28 w-28 rounded-full bg-emerald-500/10 blur-3xl" />
+    <details>
+      <summary className="min-h-10 cursor-pointer rounded-lg py-2.5 text-sm font-bold text-blue-700 focus-visible:outline-2 focus-visible:outline-blue-600">
+        {items.length} {items.length === 1 ? "expense" : "expenses"} this month
+      </summary>
+      <ul className="divide-y divide-slate-100">
+        {items.slice(0, SHOWN).map((item) => (
+          <li key={item.id} className="flex items-baseline justify-between gap-3 py-2 text-sm">
+            <span className="min-w-0">
+              <span className="block truncate font-medium text-slate-800">{item.title}</span>
+              <span className="text-xs text-slate-500">{formatDay(item.day)}</span>
+            </span>
+            <span className="shrink-0 font-semibold tabular-nums text-slate-950">{naira(item.amount)}</span>
+          </li>
+        ))}
+      </ul>
+      {items.length > SHOWN && <p className="mt-1 text-xs text-slate-500">Showing the latest {SHOWN}.</p>}
+    </details>
+  );
+};
 
-      {/* Header */}
-      <div className="relative flex items-start justify-between">
-        <div>
-          <div className="flex items-center gap-2 text-gray-400 text-sm">
-            <Wallet size={16} />
-            Budget Category
-          </div>
+// `expenses` is undefined while transactions are not available.
+const BudgetCard = ({ budget, expenses, pace, onEdit, onDelete }) => {
+  const id = useId();
+  const { icon: Icon, badge, bar } = TONES[budget.status];
+  const category = categoryOf(budget);
 
-          <h3 className="mt-1 text-lg font-semibold text-white">
-            {budget.name}
-          </h3>
+  return (
+    <article aria-labelledby={id} className="flex min-w-0 flex-col rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <h3 id={id} className="break-words text-lg font-bold text-slate-950">{budget.name}</h3>
+          <p className="break-words text-xs text-slate-500">Counts expenses saved as “{category}”</p>
         </div>
-
-        <div className="flex gap-2">
-          <button
-            onClick={safeEdit}
-            className="rounded-lg bg-white/5 p-2 text-gray-300 hover:bg-white/10 hover:text-white"
-          >
-            <Pencil size={16} />
-          </button>
-
-          <button
-            onClick={safeDelete}
-            className="rounded-lg bg-red-500/10 p-2 text-red-400 hover:bg-red-500 hover:text-white"
-          >
-            <Trash2 size={16} />
-          </button>
-        </div>
+        <p className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${badge}`}>
+          <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          {budget.label}
+        </p>
       </div>
 
-      {/* Amount */}
-      <div className="mt-5 grid grid-cols-2 gap-3">
-        <div className="rounded-xl bg-white/5 p-3">
-          <p className="text-xs text-gray-400">Spent</p>
-          <h4 className="mt-1 text-lg font-bold text-white">
-            ₦{spent.toLocaleString()}
-          </h4>
-        </div>
+      <p className="mt-4 break-words text-2xl font-extrabold tracking-tight tabular-nums text-slate-950">{naira(budget.spent)}</p>
+      <p className="text-sm text-slate-500">
+        spent of {naira(budget.limit)}
+        {budget.limit > 0 && ` · ${budget.shownPercent}%`}
+      </p>
 
-        <div className="rounded-xl bg-white/5 p-3">
-          <p className="text-xs text-gray-400">Limit</p>
-          <h4 className="mt-1 text-lg font-bold text-white">
-            ₦{limit.toLocaleString()}
-          </h4>
-        </div>
+      <div className="mt-3">
+        <BudgetBar label={`${budget.name} budget used`} percent={budget.over ? 100 : budget.percent} today={pace.elapsed} tone={bar} />
       </div>
 
-      {/* Progress */}
-      <div className="mt-5">
-        <div className="mb-2 flex justify-between text-sm">
-          <span className="text-gray-400">Usage</span>
-          <span className="font-semibold text-white">
-            {percent.toFixed(0)}%
-          </span>
-        </div>
+      <p className={`mt-2 text-sm font-bold ${budget.over ? "text-red-700" : "text-slate-800"}`}>
+        {budget.over ? `${naira(-budget.remaining)} over the limit` : `${naira(budget.remaining)} left`}
+      </p>
+      <p className="text-xs text-slate-500">
+        {budget.remaining > 0
+          ? `About ${naira(dailyAllowance(budget.remaining, pace.left))} a day for ${pace.left} ${pace.left === 1 ? "day" : "days"}`
+          : "Nothing more is available this month"}
+      </p>
 
-        <div className="h-3 w-full rounded-full bg-white/10 overflow-hidden">
-          <motion.div
-            initial={{ width: 0 }}
-            animate={{ width: `${percent}%` }}
-            transition={{ duration: 0.6 }}
-            className={`h-full rounded-full bg-gradient-to-r ${progressColor}`}
-          />
-        </div>
+      <div className="mt-2">{expenses && <Expenses items={expenses} />}</div>
+
+      <div className="mt-auto flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+        <button type="button" onClick={() => onEdit(budget)} className={BUTTON.secondary}>
+          <Pencil className="h-4 w-4" aria-hidden="true" />
+          Edit<span className="sr-only"> {budget.name}</span>
+        </button>
+        <button type="button" onClick={() => onDelete(budget)} className={BUTTON.danger}>
+          <Trash2 className="h-4 w-4" aria-hidden="true" />
+          Delete<span className="sr-only"> {budget.name}</span>
+        </button>
       </div>
-
-      {/* Warning */}
-      {isDanger && (
-        <div className="mt-4 flex items-center gap-2 rounded-xl bg-red-500/10 p-3 text-sm text-red-400">
-          <AlertTriangle size={16} />
-          You are close to exceeding this budget.
-        </div>
-      )}
-
-      {/* Footer */}
-      <div className="mt-4 flex items-center gap-2 text-xs text-emerald-400">
-        <TrendingUp size={14} />
-        SmartBudget Tracking Active
-      </div>
-    </motion.div>
+    </article>
   );
 };
 

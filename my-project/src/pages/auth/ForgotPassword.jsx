@@ -395,7 +395,7 @@ Secure password recovery
   /
 >
 
-Encrypted account protection
+We send the link to your email address
 
 </div>
 

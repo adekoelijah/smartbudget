@@ -671,7 +671,7 @@ Back to login
   /
 >
 
-Your password is encrypted securely
+Your password is stored hashed, never as text
 
 </div>
 

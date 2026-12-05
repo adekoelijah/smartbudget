@@ -43,6 +43,38 @@ test("H-10: a stored category wins over the name; renaming works without one", a
   assert.equal(renamed.data.spent, 7);
 });
 
+test("blank or malformed budget input is refused with a readable message", async () => {
+  const { token } = await createUser();
+  for (const body of [
+    { name: "Food", limit: "" },
+    { name: "Food", limit: 10.005 },
+    { name: "Food", limit: -1 },
+    { name: "   ", limit: 10 },
+    { name: { $gt: "" }, limit: 10 },
+  ]) {
+    const res = await addBudget(token, body);
+    assert.equal(res.status, 400, JSON.stringify(body));
+    assert.equal(res.data.code, "INVALID_BUDGET");
+  }
+  assert.deepEqual(await budgets(token), []);
+});
+
+test("one budget per category, per user", async () => {
+  const { token } = await createUser();
+  const other = await createUser();
+  await addBudget(token, { name: "Food", limit: 100 });
+
+  const clash = await addBudget(token, { name: "Eating", limit: 50, category: "FOOD" });
+  assert.equal(clash.status, 409);
+  assert.equal(clash.data.code, "DUPLICATE_BUDGET");
+  assert.equal((await addBudget(other.token, { name: "Food", limit: 100 })).status, 201);
+
+  const transport = await addBudget(token, { name: "Transport", limit: 100 });
+  const path = `/api/budgets/${transport.data._id}`;
+  assert.equal((await app.request("PUT", path, { token, body: { category: "food" } })).status, 409);
+  assert.equal((await app.request("PUT", path, { token, body: { limit: 200 } })).status, 200);
+});
+
 test("H-12: deleting a budget keeps the transactions", async () => {
   const { user, token } = await createUser();
   const { data } = await addBudget(token, { name: "Food", limit: 1000, category: "Food" });

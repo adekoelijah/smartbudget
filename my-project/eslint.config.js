@@ -6,9 +6,7 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  // BudgetVsActual.jsx is an unused, incomplete file listed in CODE_REVIEW.md
-  // (L-01) for removal.
-  globalIgnores(['dist', 'src/pages/dashboard/AnalyticsGrid/BudgetVsActual.jsx']),
+  globalIgnores(['dist']),
   {
     files: ['**/*.{js,jsx}'],
     extends: [

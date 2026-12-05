@@ -4,7 +4,8 @@ import { Link } from "react-router-dom";
 
 import { BUTTON } from "../../components/ui/buttonStyles";
 import useSmartSaveOverview from "../../hooks/useSmartSaveOverview";
-import { Attention, EmergencyFund, Goals, RecentActivity, SectionError, SummaryBand } from "./components/Overview/OverviewSections";
+import { SectionError } from "../../components/ui/Panel";
+import { Attention, EmergencyFund, Goals, RecentActivity, SummaryBand } from "./components/Overview/OverviewSections";
 import { findAttention, summarizeOverview } from "./components/Overview/overviewView";
 import { localDay } from "./components/SavingsForecast/forecast";
 

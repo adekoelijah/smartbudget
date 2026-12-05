@@ -27,8 +27,12 @@ const google = async (email, { state, verified = true } = {}) => {
 const login = (email, password) => server.request("POST", "/api/auth/login", { body: { email, password } });
 
 test("M-02: Google sign-in needs a matching state and a verified email", async () => {
-  assert.equal((await google("g@example.com", { state: "forged" })).status, 400);
-  assert.equal((await google("g@example.com", { verified: false })).status, 401);
+  const refused = async (options, reason) => {
+    const reply = await google("g@example.com", options);
+    assert.equal(reply.headers.get("location"), `http://app.example.com/login?error=${reason}`);
+  };
+  await refused({ state: "forged" }, "google_expired");
+  await refused({ verified: false }, "google_unverified");
   assert.equal(await User.countDocuments({ email: "g@example.com" }), 0);
 
   const ok = await google("g@example.com");

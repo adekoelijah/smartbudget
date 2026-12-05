@@ -24,7 +24,7 @@ const SmartSaveLayout = () => {
 
       <header
         className="
-          top-0 z-50 sticky
+          top-16 lg:top-0 z-30 sticky
           w-full
         "
       >

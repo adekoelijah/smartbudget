@@ -57,3 +57,33 @@ test("H-02: invalid budget limits are rejected with 400", async () => {
   assert.equal((await post(10.001)).status, 400);
   assert.equal((await post(0)).status, 201);
 });
+
+test("invalid titles, categories and dates are refused with a readable 400", async () => {
+  const { token } = await createUser();
+  const cases = [
+    [{ title: "   " }, "Enter a title."],
+    [{ title: "x".repeat(121) }, "Keep the title under 120 characters."],
+    [{ category: "x".repeat(61) }, "Keep the category under 60 characters."],
+    [{ date: "soon" }, "Enter a valid date."],
+    [{ date: "" }, "Choose a date."],
+  ];
+
+  for (const [change, message] of cases) {
+    const res = await create(token, { ...valid, ...change });
+    assert.equal(res.status, 400, JSON.stringify(change));
+    assert.equal(res.data.code, "VALIDATION_ERROR");
+    assert.equal(res.data.message, message);
+  }
+});
+
+test("an update cannot clear the date, and a missing record has a code", async () => {
+  const { token } = await createUser();
+  const { data } = await create(token);
+  const path = `/api/transactions/${data._id}`;
+
+  assert.equal((await app.request("PUT", path, { token, body: { date: null } })).status, 400);
+  assert.equal((await app.request("DELETE", path, { token })).status, 204);
+  const gone = await app.request("DELETE", path, { token });
+  assert.equal(gone.status, 404);
+  assert.equal(gone.data.code, "TRANSACTION_NOT_FOUND");
+});

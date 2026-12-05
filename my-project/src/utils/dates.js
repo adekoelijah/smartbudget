@@ -17,11 +17,3 @@ export const monthKey = (value) => dateKey(value).slice(0, 7);
 
 export const previousMonthKey = (now = new Date()) =>
   localDateString(new Date(now.getFullYear(), now.getMonth() - 1, 1)).slice(0, 7);
-
-// "month" is the current calendar month; "week" and "year" are rolling windows.
-export const isInReportRange = (value, range, now = new Date()) => {
-  if (range === "month") return monthKey(value) === localDateString(now).slice(0, 7);
-  const days = { week: 7, year: 365 }[range];
-  if (!days) return true;
-  return (now - new Date(value)) / 86_400_000 <= days;
-};

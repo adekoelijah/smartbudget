@@ -1,10 +1,10 @@
-import { Check, Circle } from "lucide-react";
 import { useState } from "react";
 
+import PasswordChecklist from "../../../components/auth/PasswordChecklist";
 import { BUTTON } from "../../../components/ui/buttonStyles";
 import { useAuth } from "../../../hooks/useAuth";
 import { changePassword } from "../../../services/authService";
-import { PASSWORD_RULES, parsePasswordForm } from "../settingsForms";
+import { parsePasswordForm } from "../settingsForms";
 import { Card, Field, Message } from "./FormParts";
 
 const EMPTY = Object.freeze({ currentPassword: "", newPassword: "", confirmPassword: "" });
@@ -60,20 +60,7 @@ const PasswordCard = () => {
         <fieldset disabled={saving || done} className="space-y-4">
           {field("currentPassword", "Current password", "current-password")}
           {field("newPassword", "New password", "new-password")}
-          <ul aria-label="Password requirements" className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-1.5">
-            {PASSWORD_RULES.map((rule) => {
-              const met = rule.test(values.newPassword);
-              const Icon = met ? Check : Circle;
-
-              return (
-                <li key={rule.label} className={`flex items-center gap-2 text-xs ${met ? "text-emerald-700" : "text-slate-500"}`}>
-                  <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  {rule.label}
-                  <span className="sr-only">{met ? " (met)" : " (not yet met)"}</span>
-                </li>
-              );
-            })}
-          </ul>
+          <PasswordChecklist value={values.newPassword} />
           {field("confirmPassword", "Confirm new password", "new-password")}
         </fieldset>
         <div className="mt-5 flex justify-end">
