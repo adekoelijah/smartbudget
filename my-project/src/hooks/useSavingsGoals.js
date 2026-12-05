@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { toGoal } from "../pages/SmartSave/components/SavingsGoals/goalView";
-import { changeGoalStatus, createGoal, deleteGoal, listGoals, updateGoal } from "../services/savingsGoalService";
+import { addEntry, changeGoalStatus, createGoal, deleteGoal, listGoals, reverseEntry, updateGoal } from "../services/savingsGoalService";
 
 const toError = (error, fallback) =>
   new Error(error?.response?.data?.message || fallback, { cause: error });
@@ -64,6 +64,16 @@ const useSavingsGoals = () => {
     [mutate]
   );
 
+  const record = useCallback(
+    (id, entry, key) => mutate(() => addEntry(id, entry, key), "Unable to record that. Try again."),
+    [mutate]
+  );
+
+  const undo = useCallback(
+    (id, entryId) => mutate(() => reverseEntry(id, entryId), "Unable to undo that entry."),
+    [mutate]
+  );
+
   // action: pause | resume
   const setStatus = useCallback(
     async (id, action) => {
@@ -80,7 +90,7 @@ const useSavingsGoals = () => {
 
   const goals = useMemo(() => records?.map(toGoal) ?? null, [records]);
 
-  return { goals, loading, loadError, busyId, reload, create, update, remove, setStatus };
+  return { goals, loading, loadError, busyId, reload, create, update, remove, setStatus, record, undo };
 };
 
 export default useSavingsGoals;

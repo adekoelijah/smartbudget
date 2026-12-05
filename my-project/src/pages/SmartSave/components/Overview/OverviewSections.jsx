@@ -168,7 +168,7 @@ export const RecentActivity = ({ section, onRetry }) => (
                 <p className="mt-0.5 text-xs text-slate-500">{meta.label} · {dayLabel(item.occurredAt)}</p>
               </div>
               <p className={`text-sm font-bold tabular-nums ${meta.isSaved ? "text-emerald-700" : meta.isVoid ? "text-slate-400 line-through" : "text-slate-700"}`}>
-                {meta.isSaved ? "+" : ""}
+                {meta.sign}
                 {formatSavingsCurrency(item.amount, item.currency || "NGN")}
               </p>
             </li>

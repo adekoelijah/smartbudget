@@ -41,6 +41,10 @@ Before calling a change done, tests, lint and (frontend) build must pass. For UI
 - Savings endpoints (`/api/savings/…`) answer `{ success, data, meta }`. Some older ones, such as `/api/transactions`, return the bare array or document.
 - Savings money fields are Decimal128 and serialise as `{ "$numberDecimal": "…" }`. Transaction amounts are plain numbers.
 
+### Money recorded on goals
+
+Users record deposits and withdrawals through `/api/savings/goals/:goalId/entries` (`services/goalLedgerService.js`). Entries are never edited or deleted, only reversed. `currentAmount` changes only there and in the execution service. Totals over `SavingContribution` must use `SIGNED_AMOUNT`, or withdrawals count as savings.
+
 ### What the app does not do
 
 Nothing in the repository runs saving plans, schedules or auto-saves on a timer, and no money is moved. UI text must not suggest otherwise.

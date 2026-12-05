@@ -3,7 +3,7 @@
 
 import { analyzeGoal, buildDashboardInsights, summarizeInsights } from "../../services/savingsInsightService.js";
 import savingGoalService from "../../services/savingGoalService.js";
-import { getContributionStatsByGoal } from "../../services/savingContributionService.js";
+import { getContributionStatsByGoal } from "../../services/goalLedgerService.js";
 import { getUserTimezone } from "../../services/budgetSpendingService.js";
 
 const MAX_PAGES = 10;

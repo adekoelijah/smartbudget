@@ -4,7 +4,7 @@
 
 import mongoose from "mongoose";
 
-import SavingContribution from "../models/SavingContribution.js";
+import SavingContribution, { SIGNED_AMOUNT } from "../models/SavingContribution.js";
 import SavingExecution from "../models/SavingExecution.js";
 import SavingsGoal from "../models/SavingsGoal.js";
 import { fromMinor, sumMoney } from "../utils/money.js";
@@ -25,6 +25,7 @@ const contributionStages = (user) => [
     $project: {
       kind: { $literal: "contribution" },
       status: 1,
+      type: { $ifNull: ["$type", "deposit"] },
       amount: 1,
       currency: 1,
       savingGoal: 1,
@@ -65,10 +66,10 @@ const getTotals = async (user) => {
     SavingContribution.aggregate([
       { $match: completed },
       // Summed in kobo so totals do not drift.
-      { $group: { _id: null, minor: { $sum: { $round: [{ $multiply: ["$amount", 100] }, 0] } } } },
+      { $group: { _id: null, minor: { $sum: { $round: [{ $multiply: [SIGNED_AMOUNT, 100] }, 0] } } } },
     ]),
     SavingContribution.find({ ...completed, completedAt: monthSearchRange(currentMonth) })
-      .select("amount completedAt")
+      .select("type amount completedAt")
       .lean(),
     SavingContribution.countDocuments({ user, status: "pending" }),
     SavingExecution.countDocuments({ user, status: { $in: ACTIVITY_VIEWS.pending } }),
@@ -78,7 +79,7 @@ const getTotals = async (user) => {
     savedAllTime: fromMinor(allTime?.minor ?? 0),
     savedThisMonth: sumMoney(
       recent.filter((item) => monthKey(item.completedAt, timezone) === currentMonth),
-      (item) => item.amount
+      (item) => (item.type === "withdrawal" ? -item.amount : item.amount)
     ),
     pendingCount: pendingContributions + pendingExecutions,
   };

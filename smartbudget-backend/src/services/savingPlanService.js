@@ -6,7 +6,7 @@ import mongoose from "mongoose";
 import SavingPlan from "../models/SavingPlan.js";
 import SavingGoal from "../models/SavingsGoal.js";
 import SavingAccount from "../models/SavingAccount.js";
-import SavingContribution from "../models/SavingContribution.js";
+import SavingContribution, { SIGNED_AMOUNT } from "../models/SavingContribution.js";
 import SavingExecution from "../models/SavingExecution.js";
 import AutoSave from "../models/AutoSave.js";
 import SavingSchedule from "../models/SavingSchedule.js";
@@ -1299,7 +1299,7 @@ export const refreshSavingPlanProgress =
               _id: null,
 
               contributedAmount: {
-                $sum: "$amount",
+                $sum: SIGNED_AMOUNT,
               },
 
               contributionCount: {
@@ -1696,7 +1696,7 @@ export const getSavingPlanStatistics =
             },
 
             amount: {
-              $sum: "$amount",
+              $sum: SIGNED_AMOUNT,
             },
           },
         },

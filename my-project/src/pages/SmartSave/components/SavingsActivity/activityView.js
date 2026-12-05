@@ -16,6 +16,8 @@ export const STATUS_META = Object.freeze({
   reversed: { label: "Reversed", title: "Reversed save to", badge: "bg-slate-100 text-slate-600" },
 });
 
+const WITHDRAWAL_TITLES = Object.freeze({ completed: "Withdrawn from", reversed: "Undone withdrawal from" });
+
 const UNKNOWN_STATUS = { label: "Unknown", title: "Activity for", badge: "bg-slate-100 text-slate-600" };
 
 const SOURCE_LABELS = Object.freeze({
@@ -30,20 +32,41 @@ const SOURCE_LABELS = Object.freeze({
 export const describeActivity = (item) => {
   const status = STATUS_META[item.status] ?? UNKNOWN_STATUS;
 
+  const isWithdrawal = item.type === "withdrawal";
+  const title = (isWithdrawal && WITHDRAWAL_TITLES[item.status]) || status.title;
+  const isDone = item.status === "completed";
+
   return {
     ...status,
-    title: `${status.title} ${item.goal?.name ?? "a deleted goal"}`,
+    title: `${title} ${item.goal?.name ?? "a deleted goal"}`,
+    sign: !isDone ? "" : isWithdrawal ? "−" : "+",
+    isWithdrawal,
     source: SOURCE_LABELS[item.source] ?? "Other",
-    isSaved: item.status === "completed",
+    isSaved: isDone && !isWithdrawal,
     // Money that never arrived, or was taken back, is struck through.
     isVoid: ["failed", "cancelled", "reversed"].includes(item.status),
   };
 };
 
+// A chosen day arrives as UTC midnight: it names a calendar date, not a moment.
+const isDateOnly = (date) => date.getTime() % 864e5 === 0;
+
+const toLocalDay = (value) => {
+  const date = new Date(value);
+  return isDateOnly(date) ? new Date(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()) : date;
+};
+
+export const timeLabel = (value) => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime()) || isDateOnly(date)) return "";
+
+  return date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+};
+
 const dayKey = (date) => `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
 
 export const dayLabel = (value, now = new Date()) => {
-  const date = new Date(value);
+  const date = toLocalDay(value);
   if (Number.isNaN(date.getTime())) return "Date unknown";
 
   const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);

@@ -24,9 +24,10 @@ const DeleteSavingsGoalModal = ({ goal, onClose, onConfirm }) => {
   return (
     <Dialog title="Delete this goal?" onClose={onClose} locked={deleting}>
       <p className="mt-3 break-words text-sm leading-6 text-slate-600">
-        <strong className="text-slate-900">{goal.name}</strong> will be removed from your goals.
-        {goal.currentAmount > 0 &&
-          ` It shows ${formatSavingsCurrency(goal.currentAmount, goal.currency)} saved. Deleting it does not move any money.`}
+        <strong className="text-slate-900">{goal.name}</strong>{" "}
+        {goal.currentAmount > 0
+          ? `holds ${formatSavingsCurrency(goal.currentAmount, goal.currency)}. Withdraw it first, then delete the goal.`
+          : "will be removed from your goals."}
       </p>
 
       {error && (
@@ -39,7 +40,7 @@ const DeleteSavingsGoalModal = ({ goal, onClose, onConfirm }) => {
         <button type="button" onClick={onClose} disabled={deleting} className={BUTTON.secondary}>
           Keep goal
         </button>
-        <button type="button" onClick={confirm} disabled={deleting} className={BUTTON.danger}>
+        <button type="button" onClick={confirm} disabled={deleting || goal.currentAmount > 0} className={BUTTON.danger}>
           {deleting ? "Deleting..." : "Delete goal"}
         </button>
       </div>

@@ -4,8 +4,10 @@ import { useSearchParams } from "react-router-dom";
 
 import useSavingsGoals from "../../../../hooks/useSavingsGoals";
 import DeleteSavingsGoalModal from "./DeleteSavingsGoalModal";
+import EntryDialog from "./EntryDialog";
 import GoalCard from "./GoalCard";
 import GoalFormModal from "./GoalFormModal";
+import HistoryDialog from "./HistoryDialog";
 import {
   ErrorBanner,
   GoalGroup,
@@ -46,10 +48,10 @@ const Toolbar = ({ query, sort, onChange }) => (
 );
 
 const SavingsGoalsPage = () => {
-  const { goals, loading, loadError, busyId, reload, create, update, remove, setStatus } = useSavingsGoals();
+  const { goals, loading, loadError, busyId, reload, create, update, remove, setStatus, record, undo } = useSavingsGoals();
   // Search and sort live in the address bar, so reload and Back keep them.
   const [params, setParams] = useSearchParams();
-  // At most one dialog is open: { type: "create" | "edit" | "delete", goal? }
+  // At most one dialog is open: { type: "create" | "edit" | "delete" | "deposit" | "withdrawal" | "history", goal? }
   const [dialog, setDialog] = useState(null);
   const [actionError, setActionError] = useState("");
 
@@ -72,6 +74,8 @@ const SavingsGoalsPage = () => {
     setDialog({ type, goal });
   };
   const closeDialog = () => setDialog(null);
+  // The latest copy of the dialog's goal, so its figures follow each change.
+  const current = dialog?.goal && (goals?.find(({ id }) => id === dialog.goal.id) ?? dialog.goal);
 
   const changeStatus = (goal, action) => {
     setActionError("");
@@ -89,7 +93,7 @@ const SavingsGoalsPage = () => {
         <GoalsOverview summary={summarizeGoals(goals)} />
         <p className="mt-3 flex items-start gap-2 text-xs leading-5 text-slate-500">
           <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          Saved amounts will update when contributions can be recorded, which is not available yet.
+          Add or withdraw to record money you have moved yourself. SmartBudget does not move money.
         </p>
         <Toolbar query={query} sort={sort} onChange={setFilter} />
 
@@ -110,6 +114,7 @@ const SavingsGoalsPage = () => {
                 onDelete={(item) => openDialog("delete", item)}
                 onPause={(item) => changeStatus(item, "pause")}
                 onResume={(item) => changeStatus(item, "resume")}
+                onMoney={openDialog}
               />
             ))}
           </GoalGroup>
@@ -134,6 +139,10 @@ const SavingsGoalsPage = () => {
       {dialog?.type === "edit" && (
         <GoalFormModal goal={dialog.goal} onClose={closeDialog} onSubmit={(changes) => update(dialog.goal.id, changes)} />
       )}
+      {(dialog?.type === "deposit" || dialog?.type === "withdrawal") && (
+        <EntryDialog type={dialog.type} goal={current} onClose={closeDialog} onSubmit={(entry, key) => record(current.id, entry, key)} />
+      )}
+      {dialog?.type === "history" && <HistoryDialog goal={current} onClose={closeDialog} onUndo={(entryId) => undo(current.id, entryId)} />}
       {dialog?.type === "delete" && (
         <DeleteSavingsGoalModal goal={dialog.goal} onClose={closeDialog} onConfirm={() => remove(dialog.goal.id)} />
       )}
