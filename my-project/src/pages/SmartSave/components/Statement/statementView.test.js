@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { MAX_FILE_BYTES, checkFile, describeChange, includedRows, readShow, toBuckets, toImportPayload, toRows } from "./statementView.js";
+import { MAX_FILE_BYTES, checkFile, describeChange, describeReading, includedRows, passwordPrompt, readShow, toBuckets, toImportPayload, toRows } from "./statementView.js";
 
 const file = (name, size = 10) => ({ name, size });
 
@@ -8,10 +8,25 @@ describe("statement page rules", () => {
   it("accepts only files the server can read", () => {
     expect(checkFile(file("oct.CSV"))).toBe("");
     expect(checkFile(file("oct.xlsx"))).toBe("");
-    expect(checkFile(file("oct.pdf"))).toMatch(/PDF/);
-    expect(checkFile(file("oct.xls"))).toMatch(/CSV or Excel/);
-    expect(checkFile(file("oct.csv", MAX_FILE_BYTES + 1))).toMatch(/2 MB/);
+    expect(checkFile(file("oct.PDF"))).toBe("");
+    expect(checkFile(file("oct.xls"))).toMatch(/PDF, Excel/);
+    expect(checkFile(file("oct.csv", MAX_FILE_BYTES + 1))).toMatch(/4 MB/);
     expect(checkFile(undefined)).toBeTruthy();
+  });
+
+  it("asks for a password only when the PDF needs one", () => {
+    const locked = file("oct.pdf");
+    expect(passwordPrompt(locked, { code: "PASSWORD_REQUIRED", message: "x" })).toEqual({ file: locked, error: "" });
+    expect(passwordPrompt(locked, { code: "PASSWORD_INCORRECT", message: "Wrong" }).error).toBe("Wrong");
+    expect(passwordPrompt(locked, { code: "SCANNED_PDF" })).toBeNull();
+    expect(passwordPrompt(locked, undefined)).toBeNull();
+  });
+
+  it("says how far the rows can be trusted", () => {
+    expect(describeReading({ name: "a.pdf", balanceCheck: { checked: 5, mismatched: 2 } }).text).toContain("2 rows do not add up");
+    expect(describeReading({ name: "a.pdf", balanceCheck: { checked: 5, mismatched: 0 } }).tone).toBe("good");
+    expect(describeReading({ name: "a.pdf", balanceCheck: null }).tone).toBe("warning");
+    expect(describeReading({ name: "a.csv" })).toBeNull();
   });
 
   it("analyses kept rows and imports only the new ones among them", () => {

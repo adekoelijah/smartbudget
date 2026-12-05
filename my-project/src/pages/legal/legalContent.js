@@ -34,7 +34,7 @@ export const PRIVACY = Object.freeze({
         "Your records: transactions, budgets, savings goals, plans and entries, notifications and settings.",
         "Sign-in details: the time, IP address and browser of your sessions and latest sign-in.",
         "Server logs: IP address, browser and the address requested. One-time links are hidden in them.",
-        "Bank statements, only if you upload one: the file is read in memory and not stored. Digit runs of seven or more, such as account numbers, are masked. Only the transactions you choose to import are saved, including their descriptions, which may name other people.",
+        "Bank statements, only if you upload one: the file, and the password of a protected PDF, are used in memory and not stored. Digit runs of seven or more, such as account numbers, are masked. Only the transactions you choose to import are saved, including their descriptions, which may name other people.",
       ],
       paragraphs: ["We do not ask for your bank login, bank PIN or card numbers, and the app has no advertising or analytics trackers."],
     },

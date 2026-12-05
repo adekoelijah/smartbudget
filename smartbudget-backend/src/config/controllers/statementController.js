@@ -4,8 +4,9 @@ import statementError from "../../services/statement/statementError.js";
 export const preview = async (req, res, next) => {
   try {
     if (!req.file) throw statementError("EMPTY_FILE", "Choose a statement file to upload.");
-    const { rows, skipped, skippedCount } = await previewStatement(req.user._id, req.file.buffer);
-    return res.json({ success: true, data: { rows, skipped }, meta: { count: rows.length, skippedCount } });
+    const password = typeof req.body?.password === "string" ? req.body.password : "";
+    const { rows, skipped, skippedCount, balanceCheck } = await previewStatement(req.user._id, req.file.buffer, { password });
+    return res.json({ success: true, data: { rows, skipped }, meta: { count: rows.length, skippedCount, balanceCheck } });
   } catch (error) {
     return next(error);
   }

@@ -1,26 +1,29 @@
 import { useCallback, useState } from "react";
 
-import { checkFile, rowsToImport, toImportPayload, toRows } from "../pages/SmartSave/components/Statement/statementView";
+import { checkFile, passwordPrompt, rowsToImport, toImportPayload, toRows } from "../pages/SmartSave/components/Statement/statementView";
 import { importStatement, previewStatement } from "../services/statementService";
 
 const messageOf = (error, fallback) => error?.response?.data?.message || fallback;
 
-const EMPTY = Object.freeze({ statement: null, busy: "", error: "", notice: "" });
+const EMPTY = Object.freeze({ statement: null, locked: null, busy: "", error: "", notice: "" });
 
 // The uploaded statement lives only in memory, for as long as Smart Save is open.
 const useStatement = () => {
   const [state, setState] = useState(EMPTY);
 
-  const upload = useCallback(async (file) => {
+  // `password` is passed straight through and never kept.
+  const upload = useCallback(async (file, password) => {
     const problem = checkFile(file);
     if (problem) return setState((previous) => ({ ...previous, error: problem, notice: "" }));
 
-    setState({ ...EMPTY, busy: "reading" });
+    // The password dialog stays open while its attempt is being read.
+    setState((previous) => ({ ...EMPTY, busy: "reading", locked: password ? previous.locked : null }));
     try {
-      const { rows, skipped, skippedCount } = await previewStatement(file);
-      setState({ ...EMPTY, statement: { name: file.name, rows: toRows(rows), skipped, skippedCount } });
+      const { rows, ...found } = await previewStatement(file, password);
+      setState({ ...EMPTY, statement: { ...found, name: file.name, rows: toRows(rows) } });
     } catch (error) {
-      setState({ ...EMPTY, error: messageOf(error, "We could not read your statement. Check your connection and try again.") });
+      const locked = passwordPrompt(file, error?.response?.data);
+      setState({ ...EMPTY, locked, error: locked ? "" : messageOf(error, "We could not read your statement. Check your connection and try again.") });
     }
   }, []);
 

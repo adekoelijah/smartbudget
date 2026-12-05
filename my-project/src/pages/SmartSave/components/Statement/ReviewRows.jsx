@@ -16,7 +16,7 @@ const Row = ({ row, onEdit, disabled }) => (
       <span className="min-w-0">
         <span className="block break-words text-sm font-semibold text-slate-950">{row.title}</span>
         <span className="block text-xs text-slate-500">
-          {dayName(row.date)}{row.alreadyRecorded && " · Already recorded"}{!row.included && " · Left out"}
+          {dayName(row.date)}{row.balanceMismatch && " · Does not match the balance"}{row.alreadyRecorded && " · Already recorded"}{!row.included && " · Left out"}
         </span>
       </span>
     </label>
@@ -43,7 +43,7 @@ const ReviewRows = ({ rows, show, onShow, onEdit, disabled }) => {
   return (
     <Panel title="Check the transactions" description="Untick transfers between your own accounts, or anything that is not really income or spending. The figures update as you go.">
       <div role="group" aria-label="Filter transactions" className="mt-4 flex flex-wrap gap-2">
-        {SHOW.map((option) => (
+        {SHOW.filter((option) => !option.optional || rows.some(option.test)).map((option) => (
           <button
             key={option.id}
             type="button"

@@ -1,6 +1,8 @@
 // Finds the transaction table inside a bank's export and reads it. Banks put a
 // letterhead above the table and name its columns differently.
 import categorise from "./categorise.js";
+import checkBalances from "./checkBalances.js";
+import { columnsOf } from "./statementColumns.js";
 import statementError from "./statementError.js";
 import { cleanTitle, isMonthFirst, parseDay, parseMoney } from "./statementValues.js";
 import { MAX_AMOUNT, fromMinor } from "../../utils/money.js";
@@ -8,35 +10,6 @@ import { MAX_AMOUNT, fromMinor } from "../../utils/money.js";
 export const MAX_TRANSACTIONS = 3000;
 const HEADER_SEARCH_ROWS = 40;
 const MAX_EXAMPLES = 8;
-
-// In order of preference.
-const COLUMNS = {
-  date: ["transaction date", "trans date", "txn date", "tran date", "date", "date time", "posting date", "posted date", "entry date", "value date"],
-  title: ["description", "narration", "transaction details", "transaction description", "details", "particulars", "remarks", "narrative", "memo", "to from"],
-  debit: ["debit", "debits", "debit amount", "withdrawal", "withdrawals", "money out", "paid out", "dr"],
-  credit: ["credit", "credits", "credit amount", "deposit", "deposits", "money in", "paid in", "lodgement", "lodgements", "cr"],
-  amount: ["amount", "transaction amount"],
-  direction: ["dr cr", "cr dr", "type", "transaction type", "indicator"],
-  currency: ["currency", "ccy"],
-};
-
-const headerText = (value) =>
-  String(value ?? "")
-    .toLowerCase()
-    .replace(/\(.*?\)|ngn|₦/g, " ")
-    .replace(/[^a-z]+/g, " ")
-    .trim();
-
-const columnsOf = (row) => {
-  const names = row.map(headerText);
-  const found = {};
-  for (const [key, aliases] of Object.entries(COLUMNS)) {
-    const alias = aliases.find((name) => names.includes(name));
-    if (alias) found[key] = names.indexOf(alias);
-  }
-  const money = ["debit", "credit", "amount"].some((key) => key in found);
-  return "date" in found && money ? found : null;
-};
 
 const findTable = (tables) => {
   for (const rows of tables) {
@@ -92,6 +65,13 @@ const hasSigns = (body, columns) =>
     return money?.negative || money?.direction || directionWord(row[columns.direction]);
   });
 
+// The balance after a row in signed kobo, or null when there is none.
+const balanceOf = (value) => {
+  const money = parseMoney(value);
+  if (!money || Number.isNaN(money.minor)) return null;
+  return money.negative || money.direction === "dr" ? -money.minor : money.minor;
+};
+
 const parseStatement = (tables, { now = new Date() } = {}) => {
   const table = findTable(tables);
   const { body, columns, offset } = table;
@@ -106,6 +86,7 @@ const parseStatement = (tables, { now = new Date() } = {}) => {
   const monthFirst = isMonthFirst(body.map((row) => row[columns.date] ?? ""));
   const latest = new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const rows = [];
+  const balances = [];
   const skipped = [];
   let skippedCount = 0;
 
@@ -124,12 +105,13 @@ const parseStatement = (tables, { now = new Date() } = {}) => {
       // A totals line has amounts but no date, and is not a lost transaction.
       if (!date && !String(row[columns.date] ?? "").trim()) return;
       skippedCount += 1;
-      if (skipped.length < MAX_EXAMPLES) skipped.push({ line: offset + index, reason });
+      if (skipped.length < MAX_EXAMPLES) skipped.push({ line: offset + index, title: cleanTitle(row[columns.title]), reason });
       return;
     }
 
     const title = cleanTitle(row[columns.title]);
     rows.push({ date, title, amount: fromMinor(movement.minor), type: movement.type, category: categorise(title, movement.type) });
+    balances.push(balanceOf(row[columns.balance]));
   });
 
   if (rows.length === 0) throw statementError("NO_TRANSACTIONS", "We found the table but no transactions we could read.");
@@ -137,8 +119,10 @@ const parseStatement = (tables, { now = new Date() } = {}) => {
     throw statementError("TOO_MANY_ROWS", `A statement can hold up to ${MAX_TRANSACTIONS.toLocaleString("en-NG")} transactions. Export a shorter period.`);
   }
 
+  // Checked in the order the bank printed them, before sorting.
+  const balanceCheck = checkBalances(rows, balances);
   rows.sort((a, b) => a.date.localeCompare(b.date));
-  return { rows, skipped, skippedCount };
+  return { rows, skipped, skippedCount, balanceCheck };
 };
 
 export default parseStatement;

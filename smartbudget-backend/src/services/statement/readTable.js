@@ -1,12 +1,14 @@
-// Turns an uploaded CSV or Excel file into rows of cells. The file is only ever
-// held in memory.
+// Turns an uploaded PDF, Excel or CSV file into rows of cells. The file is only
+// ever held in memory.
 import zlib from "node:zlib";
 import ExcelJS from "exceljs";
 import { parseString } from "fast-csv";
 
+import readPdf from "./readPdf.js";
 import statementError from "./statementError.js";
 
-export const MAX_FILE_BYTES = 2 * 1024 * 1024;
+// Under the 4.5 MB a Vercel function accepts.
+export const MAX_FILE_BYTES = 4 * 1024 * 1024;
 const MAX_UNPACKED_BYTES = 20 * 1024 * 1024;
 const MAX_TABLE_ROWS = 10_000;
 const MAX_SHEETS = 10;
@@ -99,15 +101,13 @@ const readCsv = (text) =>
   });
 
 // The content decides the format; file names and MIME types are not trusted.
-const readTables = async (buffer) => {
+const readTables = async (buffer, { password } = {}) => {
   if (!buffer?.length) throw statementError("EMPTY_FILE", "This file is empty.");
   if (buffer.length > MAX_FILE_BYTES) throw tooLarge();
 
-  if (startsWith(buffer, 0x25, 0x50, 0x44, 0x46)) {
-    throw statementError("UNSUPPORTED_FILE", "PDF statements are not supported yet. In your banking app, export the statement as CSV or Excel.", 415);
-  }
+  if (startsWith(buffer, 0x25, 0x50, 0x44, 0x46)) return readPdf(buffer, { password });
   if (startsWith(buffer, 0xd0, 0xcf, 0x11, 0xe0)) {
-    throw statementError("UNSUPPORTED_FILE", "This is an old or password-protected Excel file. Save it as .xlsx or CSV without a password.", 415);
+    throw statementError("UNSUPPORTED_FILE", "This is an old or password-protected Excel file. Save it as .xlsx, CSV or PDF.", 415);
   }
 
   return startsWith(buffer, 0x50, 0x4b) ? readWorkbook(buffer) : readCsv(decodeText(buffer));
