@@ -1,4 +1,5 @@
 // Pure rules for the settings forms. The API checks the same things.
+import { meetsPasswordRules } from "../../utils/passwordRules.js";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -36,20 +37,11 @@ export const parseProfileForm = (values, user) => {
   return { errors, payload, isValid: Object.keys(errors).length === 0, isDirty };
 };
 
-// Mirrors smartbudget-backend/src/utils/passwordValidator.js.
-export const PASSWORD_RULES = Object.freeze([
-  { label: "At least 8 characters", test: (value) => value.length >= 8 },
-  { label: "An uppercase letter", test: (value) => /[A-Z]/.test(value) },
-  { label: "A lowercase letter", test: (value) => /[a-z]/.test(value) },
-  { label: "A number", test: (value) => /[0-9]/.test(value) },
-  { label: "A symbol such as ! ? @ #", test: (value) => /[!@#$%^&*(),.?":{}|<>]/.test(value) },
-]);
-
 export const parsePasswordForm = ({ currentPassword, newPassword, confirmPassword }) => {
   const errors = {};
 
   if (!currentPassword) errors.currentPassword = "Enter your current password.";
-  if (!PASSWORD_RULES.every((rule) => rule.test(newPassword))) errors.newPassword = "Meet every requirement below.";
+  if (!meetsPasswordRules(newPassword)) errors.newPassword = "Meet every requirement below.";
   else if (newPassword === currentPassword) errors.newPassword = "Choose a password you are not using now.";
   if (confirmPassword !== newPassword) errors.confirmPassword = "The passwords do not match.";
 

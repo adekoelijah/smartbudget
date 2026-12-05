@@ -375,10 +375,29 @@ Content-Type: application/json
 
 ### 4. Rate Limiting
 
-- **Login attempts** - 5 attempts per 15 minutes
-- **Signup attempts** - 3 attempts per hour
-- **API requests** - 100 requests per 15 minutes (default)
-- **Account lockout** - 15-minute lockout after failed attempts
+- **Login requests** - 30 per 15 minutes per address
+- **Signup requests** - 10 per 5 minutes per address
+- **Account pause** - 15 minutes after 5 wrong passwords. The reply is the same as for any failed sign-in; the owner is alerted. A password reset lifts it
+- Limits are held in memory, so each server instance counts separately
+
+### Sign-in replies
+
+| Status | `code` | Meaning |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | Email or password missing, not text, or too long |
+| 401 | `INVALID_CREDENTIALS` | Unknown email, wrong password or paused account |
+| 403 | `EMAIL_NOT_VERIFIED` | Password correct, address not confirmed |
+| 403 | `ACCOUNT_DISABLED` | Password correct, account suspended or inactive |
+| 429 | `RATE_LIMITED` | Too many requests; `retryAfter` is in seconds |
+
+A sign-in from an unfamiliar browser and system adds a security notification and sends an email, unless `notificationSettings.security.newLogin` is `false`. Failed Google sign-ins return to `/login?error=<code>`.
+
+### Signup and verification
+
+- Signing up with a registered address gets the same `201` reply as a new one. The owner is told by email and notification, at most once in 10 minutes
+- `resend-verification` gives one reply for unknown, verified and recently sent addresses
+- A dead verification link opened in a browser returns to `/verify-email?error=link`
+- Completing a password reset also verifies the email address
 
 ### 5. Data Protection
 

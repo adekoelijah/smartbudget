@@ -3,9 +3,10 @@
 const rateLimitStore = new Map();
 const RATE_LIMITS = {
 
+  // Per address. Guessing one account is limited separately by the account pause.
   login: {
-    windowMs: 1 * 60 * 1000,
-    maxRequests: 20,
+    windowMs: 15 * 60 * 1000,
+    maxRequests: 30,
   },
 
 
@@ -124,6 +125,8 @@ const rateLimit = (limitType="default") => {
       return res.status(429).json({
 
         success:false,
+
+        code:"RATE_LIMITED",
 
         message:
           "Too many requests. Please try again later.",

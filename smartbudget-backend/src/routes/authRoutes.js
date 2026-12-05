@@ -41,6 +41,12 @@ import asyncHandler from "../utils/asyncHandler.js";
 
 const router = express.Router();
 
+// Tokens and account details must not be kept by browsers or proxies.
+router.use((req, res, next) => {
+  res.set("Cache-Control", "no-store");
+  next();
+});
+
 /* PUBLIC */
 router.get("/google", googleAuth);
 // router.get("/google/callback", googleCallback);

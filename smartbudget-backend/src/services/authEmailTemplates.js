@@ -238,7 +238,7 @@ All rights reserved.
 </p>
 
 <p style="margin-top:10px;">
-Bank-grade security • Encrypted authentication • Secure financial management
+SmartBudget keeps records only. It is not a bank and never asks for your bank PIN.
 </p>
 
 </div>
@@ -276,6 +276,25 @@ export const verificationEmailTemplate = ({
 
     footerNote:
       "Thank you for choosing SmartBudget. We are committed to protecting your financial data with modern security standards.",
+  }),
+});
+
+/* =====================================================
+SECURITY ALERT
+===================================================== */
+
+export const securityAlertTemplate = ({ firstName, title, message, resetUrl }) => ({
+  subject: `SmartBudget security alert: ${title}`,
+
+  html: baseTemplate({
+    title,
+    preheader: title,
+    greeting: `Hi ${firstName},`,
+    intro: message,
+    buttonText: "Reset password",
+    buttonUrl: resetUrl,
+    warning: "If this was you, there is nothing to do.",
+    footerNote: "SmartBudget will never ask for your password by email.",
   }),
 });
 

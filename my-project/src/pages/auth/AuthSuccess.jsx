@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+
 import { motion } from "framer-motion";
 import {
   CheckCircle2,
@@ -28,8 +29,13 @@ const AuthSuccess = () => {
 
 
 
+  // Read once, before the address is cleaned below.
+  const [token] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get("token"));
+
+
   useEffect(() => {
 
+    window.history.replaceState(window.history.state, "", window.location.pathname);
 
     const completeAuthentication = async()=>{
 
@@ -37,14 +43,6 @@ const AuthSuccess = () => {
       try {
 
 
-        const params =
-        new URLSearchParams(
-          window.location.hash.slice(1)
-        );
-
-
-        const token =
-        params.get("token");
 
 
 
@@ -162,7 +160,7 @@ const AuthSuccess = () => {
     completeAuthentication();
 
 
-  },[navigate, completeLogin]);
+  },[navigate, completeLogin, token]);
 
 
 

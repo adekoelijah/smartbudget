@@ -60,8 +60,11 @@ test("M-04: a fresh verification link works straight after a resend", async () =
   user.lastVerificationEmailSent = new Date();
   await user.save();
 
+  const count = sent.length;
   const again = await app.request("POST", "/api/auth/resend-verification", { body: { email: user.email } });
-  assert.equal(again.status, 429);
+  // Inside the cooldown the reply looks normal but nothing is sent.
+  assert.equal(again.status, 200);
+  assert.equal(sent.length, count);
 
   const res = await app.request("GET", `/api/auth/verify-email/${token}`);
   assert.equal(res.status, 200, JSON.stringify(res.data));

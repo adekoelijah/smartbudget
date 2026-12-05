@@ -94,6 +94,8 @@ const userSchema = new mongoose.Schema(
     /* EMAIL VERIFICATION */
     isEmailVerified: { type: Boolean, default: false, index: true },
     lastVerificationEmailSent: { type: Date, default: null },
+    // When the owner was last told that someone tried to register their address.
+    lastSignupNoticeAt: { type: Date, default: null },
     // New address awaiting confirmation; `email` changes once it is verified.
     pendingEmail: { type: String, trim: true, lowercase: true },
     emailVerificationToken: { type: String, select: false },
@@ -179,10 +181,11 @@ userSchema.methods.isLocked = function () {
   return Boolean(this.lockUntil && this.lockUntil > Date.now());
 };
 
+// Resolves to true for the one attempt that pauses the account.
 userSchema.methods.incLoginAttempts = async function () {
   if (this.lockUntil && this.lockUntil < Date.now()) {
     await this.updateOne({ $set: { loginAttempts: 1, lockUntil: null } });
-    return;
+    return false;
   }
 
   // The limit is checked against the stored count, because parallel requests
@@ -193,9 +196,10 @@ userSchema.methods.incLoginAttempts = async function () {
     { new: true, projection: { loginAttempts: 1 } }
   );
 
-  if (updated && updated.loginAttempts >= MAX_LOGIN_ATTEMPTS) {
-    await this.updateOne({ $set: { lockUntil: Date.now() + LOCK_TIME_MS } });
-  }
+  if (!updated || updated.loginAttempts < MAX_LOGIN_ATTEMPTS) return false;
+
+  await this.updateOne({ $set: { lockUntil: Date.now() + LOCK_TIME_MS } });
+  return updated.loginAttempts === MAX_LOGIN_ATTEMPTS;
 };
 
 userSchema.methods.resetLoginAttempts = async function () {

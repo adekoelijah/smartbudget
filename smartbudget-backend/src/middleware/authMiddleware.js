@@ -8,6 +8,8 @@ import User from "../models/User.js";
 
 import Session from "../models/Session.js";
 
+import isEnabled from "../utils/isEnabled.js";
+
 
 
 
@@ -218,6 +220,20 @@ message:
 
 
 
+
+
+if(!isEnabled(user)){
+
+return res.status(401).json({
+
+success:false,
+
+message:
+"This account has been disabled."
+
+});
+
+}
 
 
 if(

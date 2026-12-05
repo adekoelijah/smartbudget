@@ -1,3 +1,4 @@
+import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import jwt from "jsonwebtoken";
 import { OAuth2Client } from "google-auth-library";
@@ -12,6 +13,8 @@ import { verificationEmailTemplate, passwordResetTemplate,} from "../../services
 import { disconnectUserSockets } from "../../socket/socket.js";
 import sendControllerError from "../../utils/sendControllerError.js";
 import setRefreshCookie from "../../utils/setRefreshCookie.js";
+import { alertAccountLocked, alertIfNewDevice, noticeSignupForExistingAccount } from "../../services/securityAlertService.js";
+import isEnabled from "../../utils/isEnabled.js";
 
 
 // Replace the old line with this
@@ -107,16 +110,8 @@ const sendSuccess = (
   });
 };
 
-const sendError = (
-  res,
-  status,
-  message
-) => {
-  return res.status(status).json({
-    success: false,
-    message,
-  });
-};
+const sendError = (res, status, message, code) =>
+  res.status(status).json({ success: false, ...(code ? { code } : {}), message });
 
 
 /* =========================================
@@ -173,6 +168,9 @@ export const googleAuth = (req, res) => {
   return res.redirect(url);
 };
 
+// A code, not a message: the sign-in page decides the wording.
+const backToLogin = (res, reason) => res.redirect(`${process.env.FRONTEND_URL}/login?error=${reason}`);
+
 /* =========================================
    GOOGLE CALLBACK (CORE AUTH FLOW)
 ========================================= */
@@ -189,16 +187,13 @@ export const googleCallback = async (req, res) => {
     res.clearCookie(OAUTH_STATE_COOKIE, oauthStateOptions());
 
     if (!state || state !== expectedState) {
-      return sendError(res, 400, "Google sign-in expired. Please try again.");
+      return backToLogin(res, "google_expired");
     }
 
 
+    // Also covers someone cancelling on Google's screen.
     if (!code) {
-      return sendError(
-        res,
-        400,
-        "Authorization code missing"
-      );
+      return backToLogin(res, "google_failed");
     }
 
 
@@ -229,11 +224,7 @@ export const googleCallback = async (req, res) => {
 
 
     if (!payload?.email || payload.email_verified !== true) {
-      return sendError(
-        res,
-        401,
-        "Invalid Google profile data"
-      );
+      return backToLogin(res, "google_unverified");
     }
 
 
@@ -265,6 +256,9 @@ export const googleCallback = async (req, res) => {
     user.authProvider = "google";
     user.password = undefined;
   }
+  if (!isEnabled(user)) {
+    return backToLogin(res, "account_disabled");
+  }
   user.avatar = user.avatar || payload.picture;
   user.isEmailVerified = true;
   user.lastLogin = new Date();
@@ -275,6 +269,8 @@ export const googleCallback = async (req, res) => {
 
 }
 
+
+   await alertIfNewDevice(user, req.headers["user-agent"]);
 
    const refreshToken = generateRefreshToken(user._id);
 
@@ -315,11 +311,7 @@ if (err.response?.data) {
 }
 
 
-    return sendError(
-      res,
-      500,
-      "Google authentication failed"
-    );
+    return backToLogin(res, "google_failed");
 
   }
 
@@ -328,86 +320,66 @@ if (err.response?.data) {
 /* =========================================
    SIGNUP
 ========================================= */
+const MAX_NAME_INPUT = 200;
+const MAX_EMAIL = 254;
+const MAX_PASSWORD = 128;
+
+const isText = (value, max) => typeof value === "string" && value.length > 0 && value.length <= max;
+
+// A new address and one that already has an account get the same replies, so accounts cannot be probed.
+const SIGNUP_SENT = "Check your email to finish creating your account.";
+const SIGNUP_UNSENT = "Your details were received, but the email could not be sent. Please request a new one.";
+
+const answerSignup = (res, delivered) => sendSuccess(res, 201, delivered ? SIGNUP_SENT : SIGNUP_UNSENT);
+
+const sendVerification = async (user, token) => {
+  try {
+    const { subject, html } = verificationEmailTemplate({
+      firstName: user.firstName,
+      verificationUrl: `${process.env.API_URL}/auth/verify-email/${token}`,
+    });
+    await sendEmail({ to: user.email, subject, html });
+    return true;
+  } catch (error) {
+    console.error("SIGNUP_EMAIL_ERROR:", error.message);
+    return false;
+  }
+};
+
 export const signup = async (req, res) => {
   try {
-   const {firstName, lastName, email, password,} = req.body;
+    const { firstName, lastName, email, password } = req.body ?? {};
 
-    if (!firstName ||!lastName ||!email ||!password) {
-      return sendError(res, 400, "All fields are required");
+    if (![firstName, lastName].every((name) => isText(name, MAX_NAME_INPUT)) || !isText(email, MAX_EMAIL) || !isText(password, MAX_PASSWORD)) {
+      return sendError(res, 400, "Enter your name, email and a password of up to 128 characters.", "VALIDATION_ERROR");
     }
+
     const passwordCheck = validatePassword(password);
-
-if (!passwordCheck.isValid) {
-  return sendError(
-    res,
-    400,
-    passwordCheck.errors.join(", ")
-  );
-}
-
-    const normalizedEmail = email.trim().toLowerCase();
-
-    const existingUser = await User.findOne({
-      email: normalizedEmail,
-    });
-
-    if (existingUser) {
-      return sendError(res, 409, "Email already exists");
+    if (!passwordCheck.isValid) {
+      return sendError(res, 400, passwordCheck.errors.join(", "), "VALIDATION_ERROR");
     }
 
-    const user = await User.create({
-    firstName: firstName.trim(),
-    lastName: lastName.trim(),
-    email: normalizedEmail,
-    password,
-    authProvider: "local",
-});
-const verificationToken =
-  user.generateEmailVerificationToken();
+    const user = new User({ firstName, lastName, email: email.trim().toLowerCase(), password, authProvider: "local" });
+    // Checked before looking for the address, so bad details are refused either way.
+    await user.validate();
 
+    const existing = await User.findOne({ email: user.email });
+    if (existing) {
+      // The same work a new account costs, so the reply takes about as long.
+      await bcrypt.hash(password, 10);
+      return answerSignup(res, await noticeSignupForExistingAccount(existing));
+    }
 
-await user.save({
-  validateBeforeSave: false,
-});
+    const token = user.generateEmailVerificationToken();
+    try {
+      await user.save();
+    } catch (error) {
+      // Two requests for one address arrived together.
+      if (error.code === 11000) return answerSignup(res, true);
+      throw error;
+    }
 
-
-const verificationUrl =
-`${process.env.API_URL}/auth/verify-email/${verificationToken}`;
-
-
-const emailTemplate =
-verificationEmailTemplate({
-  firstName: user.firstName,
-  verificationUrl,
-});
-
-
-try {
-  await sendEmail({
-    to: user.email,
-    subject: emailTemplate.subject,
-    html: emailTemplate.html,
-  });
-} catch (emailError) {
-  console.error("SIGNUP_EMAIL_ERROR:", emailError.message);
-
-  return sendSuccess(
-    res,
-    201,
-    "Account created, but the verification email could not be sent. Please request a new one."
-  );
-}
-
-return sendSuccess(
-  res,
-  201,
-  "Account created successfully. Please verify your email."
-);
-  
-
-  // } catch (error) {
-  //   console.error("SIGNUP_ERROR:", error);
-  //   return sendError(res, 500, "Signup failed");
+    return answerSignup(res, await sendVerification(user, token));
   } catch (error) {
     return sendControllerError(res, error, "Signup failed", "SIGNUP_ERROR:");
   }
@@ -416,112 +388,64 @@ return sendSuccess(
 /* =========================================
    LOGIN
 ========================================= */
-// One reply for every failed sign-in, so accounts cannot be probed.
+// One reply for every failed sign-in, including a paused account, so accounts cannot be probed.
 const INVALID_LOGIN =
-  "Invalid credentials. If you signed up with Google, use Continue with Google.";
+  "Invalid email or password. After several failed attempts sign-in is paused for 15 minutes. If you signed up with Google, use Continue with Google.";
+const DISABLED_ACCOUNT = "This account has been disabled. Contact support.";
+// Compared against when there is no usable password, so every refusal takes about as long.
+const DECOY_HASH = bcrypt.hashSync(crypto.randomUUID(), 10);
 
 export const login = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password } = req.body ?? {};
 
-    if (!email || !password) {
-      return sendError(res, 400, "Email and password required");
+    if (!isText(email, MAX_EMAIL) || !isText(password, MAX_PASSWORD)) {
+      return sendError(res, 400, "Enter your email and password.", "VALIDATION_ERROR");
     }
 
-    const normalizedEmail = email.toLowerCase().trim();
+    const user = await User.findOne({ email: email.toLowerCase().trim() }).select("+password");
 
-    const user = await User.findOne({
-      email: normalizedEmail,
-    }).select("+password");
-
-    if (!user) {
-      return sendError(res, 401, INVALID_LOGIN);
-    }
-
-    if (user.isLocked()) {
-      return sendError(res, 423, "Account temporarily locked. Please try again later.");
+    if (!user?.password || user.isLocked()) {
+      await bcrypt.compare(password, DECOY_HASH);
+      return sendError(res, 401, INVALID_LOGIN, "INVALID_CREDENTIALS");
     }
 
     // Nothing about the account is revealed until the password is proven.
-    const isMatch = Boolean(user.password) && (await user.comparePassword(password));
-    if (!isMatch) {
-      if (user.password) await user.incLoginAttempts();
-      return sendError(res, 401, INVALID_LOGIN);
+    if (!(await user.comparePassword(password))) {
+      if (await user.incLoginAttempts()) await alertAccountLocked(user);
+      return sendError(res, 401, INVALID_LOGIN, "INVALID_CREDENTIALS");
+    }
+
+    if (!isEnabled(user)) {
+      return sendError(res, 403, DISABLED_ACCOUNT, "ACCOUNT_DISABLED");
     }
 
     if (!user.isEmailVerified) {
-      return sendError(res, 403, "Please verify your email before signing in.");
+      return sendError(res, 403, "Please verify your email before signing in.", "EMAIL_NOT_VERIFIED");
     }
 
-await user.resetLoginAttempts();
-
-    // await user.updateOne({ lastLogin: new Date() });
+    await user.resetLoginAttempts();
 
     user.lastLogin = new Date();
+    user.loginCount += 1;
+    user.lastLoginIP = req.ip;
+    user.lastLoginDevice = req.headers["user-agent"];
+    await user.save({ validateBeforeSave: false });
 
-user.loginCount += 1;
-
-user.lastLoginIP = req.ip;
-
-user.lastLoginDevice =
-    req.headers["user-agent"];
-
-await user.save({
-    validateBeforeSave: false,
-});
-
-    // const token = generateToken(user._id);
-
-    // return sendSuccess(res, 200, "Login successful", {
-    //   token,
-    //   user: sanitizeUser(user),
-    // });
+    await alertIfNewDevice(user, req.headers["user-agent"]);
 
     const refreshToken = generateRefreshToken(user._id);
+    const session = await createSession({ user, refreshToken, req });
 
-const session = await createSession({
-  user,
-  refreshToken,
-  req,
-});
+    setRefreshCookie(res, refreshToken);
 
-const token = generateToken(
-  user._id,
-  session._id
-);
-
-
-
-// return sendSuccess(
-//   res,
-//   200,
-//   "Login successful",
-//   {
-//     token,
-//     refreshToken,
-//     user: sanitizeUser(user),
-//   }
-// );
-
-setRefreshCookie(
-  res,
-  refreshToken
-);
-
-
-return sendSuccess(
-  res,
-  200,
-  "Login successful",
-  {
-    token,
-    user: sanitizeUser(user),
-  }
-);
-
+    return sendSuccess(res, 200, "Login successful", {
+      token: generateToken(user._id, session._id),
+      user: sanitizeUser(user),
+    });
   } catch (err) {
     console.error("LOGIN_ERROR:", err);
-    return sendError(res, 500, "Login failed");
+    return sendError(res, 500, "Sign-in failed. Please try again.");
   }
 };
 /* =========================================
@@ -692,11 +616,10 @@ export const verifyEmail = async (req, res) => {
     }).select("+emailVerificationToken +emailVerificationExpiry");
 
     if (!user) {
-      return sendError(
-        res,
-        400,
-        "Verification link is invalid or has expired."
-      );
+      if (req.accepts(["json", "html"]) === "html") {
+        return res.redirect(`${process.env.FRONTEND_URL}/verify-email?error=link`);
+      }
+      return sendError(res, 400, "Verification link is invalid or has expired.", "INVALID_LINK");
     }
     // A pending address means this link confirms an email change.
     if (user.pendingEmail) {
@@ -754,90 +677,39 @@ export const verifyEmail = async (req, res) => {
 /* =========================================
    RESEND VERIFICATION EMAIL
 ========================================= */
+const RESEND_COOLDOWN_MS = 60 * 1000;
+const RESEND_REPLY = "If that address is waiting to be verified, a verification email is on its way.";
+
 export const resendVerificationEmail = async (req, res) => {
   try {
-    const { email } = req.body;
+    const { email } = req.body ?? {};
 
-    if (!email) {
-      return sendError(res, 400, "Email address is required.");
+    if (!isText(email, MAX_EMAIL)) {
+      return sendError(res, 400, "Email address is required.", "VALIDATION_ERROR");
     }
 
-    const normalizedEmail = email.trim().toLowerCase();
+    const user = await User.findOne({ email: email.trim().toLowerCase() });
+    const recent = user?.lastVerificationEmailSent && Date.now() - user.lastVerificationEmailSent.getTime() < RESEND_COOLDOWN_MS;
 
-    const user = await User.findOne({
-      email: normalizedEmail,
-    }).select("+emailVerificationToken +emailVerificationExpiry");
-
-    /**
-     * SECURITY:
-     * Never reveal whether an email exists.
-     */
-    if (!user) {
-      return sendSuccess(
-        res,
-        200,
-        "If an account with that email exists, a verification email has been sent."
-      );
+    // Unknown, already verified and just sent all look the same from outside.
+    if (!user || user.isEmailVerified || recent) {
+      return sendSuccess(res, 200, RESEND_REPLY);
     }
 
-    if (user.isEmailVerified) {
-      return sendError(res, 409, "This email address has already been verified.");
+    const token = user.generateEmailVerificationToken();
+    await user.save({ validateBeforeSave: false });
+
+    if (!(await sendVerification(user, token))) {
+      return sendError(res, 500, "Failed to resend verification email.");
     }
 
-    const RESEND_COOLDOWN = 60 * 1000;
-
-    if (
-      user.lastVerificationEmailSent &&
-      Date.now() - user.lastVerificationEmailSent.getTime() < RESEND_COOLDOWN
-    ) {
-      return sendError(res, 429, "Please wait before requesting another verification email.");
-    }
-
-    // Generate a fresh verification token
-    const verificationToken =
-      user.generateEmailVerificationToken();
-
-    await user.save({
-      validateBeforeSave: false,
-    });
-
-    const verificationUrl =
-      `${process.env.API_URL}/auth/verify-email/${verificationToken}`;
-
-    const emailTemplate =
-      verificationEmailTemplate({
-        firstName: user.firstName,
-        verificationUrl,
-      });
-
-    await sendEmail({
-      to: user.email,
-      subject: emailTemplate.subject,
-      html: emailTemplate.html,
-    });
     user.lastVerificationEmailSent = new Date();
+    await user.save({ validateBeforeSave: false });
 
-await user.save({
-  validateBeforeSave: false,
-});
-
-    return sendSuccess(
-      res,
-      200,
-      "A new verification email has been sent."
-    );
-
+    return sendSuccess(res, 200, RESEND_REPLY);
   } catch (error) {
-    console.error(
-      "RESEND_VERIFICATION_EMAIL_ERROR:",
-      error
-    );
-
-    return sendError(
-      res,
-      500,
-      "Failed to resend verification email."
-    );
+    console.error("RESEND_VERIFICATION_EMAIL_ERROR:", error);
+    return sendError(res, 500, "Failed to resend verification email.");
   }
 };
 
@@ -1002,6 +874,10 @@ export const resetPassword = async (req, res) => {
     user.passwordResetExpiry = undefined;
 
     user.passwordChangedAt = new Date();
+    // The reset link reached this address, which is what verification proves.
+    user.isEmailVerified = true;
+    user.loginAttempts = 0;
+    user.lockUntil = undefined;
 
     await user.save();
     await revokeAllSessions(user._id, "Password reset");
@@ -1113,12 +989,12 @@ await User.findById(decoded.id);
 
 
 
-if(!user){
+if(!user || !isEnabled(user)){
 
 return sendError(
 res,
 401,
-"User not found."
+"Sign in again to continue."
 );
 
 }
