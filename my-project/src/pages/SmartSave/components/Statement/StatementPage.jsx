@@ -11,12 +11,13 @@ import { withParam } from "../../../../utils/searchParams";
 import { normalizeTransactions } from "../../../../utils/transactions";
 import CashFlow from "../../../dashboard/components/CashFlow";
 import { localDay } from "../SavingsForecast/forecast";
+import PasswordDialog from "./PasswordDialog";
 import PlanRecommendation from "./PlanRecommendation";
 import ReviewRows from "./ReviewRows";
 import { CategoryPanel, ForecastPanel, RecurringPanel, SummaryBand } from "./SpendingSections";
 import { advise } from "./statementAdvice";
 import { analyseStatement } from "./statementAnalysis";
-import { includedRows, readShow, rowsToImport, toBuckets } from "./statementView";
+import { describeReading, includedRows, readShow, rowsToImport, toBuckets } from "./statementView";
 import UploadPanel from "./UploadPanel";
 
 const loadSavings = () => Promise.all([listGoals(), getEmergencyFund()]).then(([goals, emergencyFund]) => ({ goals, emergencyFund }));
@@ -104,6 +105,7 @@ const Uploaded = ({ session }) => {
   const [params, setParams] = useSearchParams();
   const rows = useMemo(() => includedRows(statement.rows), [statement.rows]);
   const pending = rowsToImport(statement.rows).length;
+  const reading = describeReading(statement);
 
   return (
     <>
@@ -117,11 +119,17 @@ const Uploaded = ({ session }) => {
           {busy === "importing" ? "Importing…" : pending ? `Import ${pending} to transactions` : "Nothing to import"}
         </button>
       </section>
+      {reading && (
+        <p className={`mt-3 flex items-start gap-2 rounded-2xl border p-4 text-sm leading-6 ${reading.tone === "good" ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-amber-200 bg-amber-50 text-amber-900"}`}>
+          {reading.tone === "good" ? <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" /> : <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />}
+          {reading.text}
+        </p>
+      )}
       {statement.skippedCount > 0 && (
         <details className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 text-sm text-amber-900">
           <summary className="min-h-10 cursor-pointer py-2.5 font-semibold">{statement.skippedCount === 1 ? "1 row could not be read and is" : `${statement.skippedCount} rows could not be read and are`} not included</summary>
           <ul className="list-disc pb-3 pl-5">
-            {statement.skipped.map(({ line, reason }) => <li key={line}>Line {line}: {reason}</li>)}
+            {statement.skipped.map(({ line, title, reason }) => <li key={line} className="break-words">{title} (line {line}): {reason}</li>)}
           </ul>
         </details>
       )}
@@ -171,7 +179,17 @@ const StatementPage = () => {
         ) : session.statement ? (
           <Uploaded session={session} />
         ) : (
-          <UploadPanel busy={session.busy === "reading"} onFile={session.upload} onUseRecords={() => setParams({ source: "records" })} />
+          <UploadPanel busy={session.busy === "reading"} onFile={(file) => session.upload(file)} onUseRecords={() => setParams({ source: "records" })} />
+        )}
+
+        {session.locked && !records && (
+          <PasswordDialog
+            name={session.locked.file.name}
+            error={session.locked.error}
+            busy={session.busy === "reading"}
+            onSubmit={(password) => session.upload(session.locked.file, password)}
+            onClose={session.clear}
+          />
         )}
       </div>
     </div>

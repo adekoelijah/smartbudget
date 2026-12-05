@@ -80,7 +80,7 @@ test("refuses statements it cannot read honestly", async () => {
   await assert.rejects(read("Date,Description,Amount\n01/10/2026,Mystery,500\n"), { code: "DIRECTION_UNKNOWN" });
   await assert.rejects(read("Name,Phone\nAda,080\n"), { code: "COLUMNS_NOT_FOUND" });
   await assert.rejects(read("Currency: USD\nDate,Description,Debit,Credit\n01/10/2026,Fee,5,\n"), { code: "FOREIGN_CURRENCY" });
-  await assert.rejects(read("%PDF-1.7 ..."), { code: "UNSUPPORTED_FILE", statusCode: 415 });
+  await assert.rejects(read("%PDF-1.7 ..."), { code: "UNREADABLE_FILE", statusCode: 400 });
   await assert.rejects(read("Date,Debit\n\u0000\u0001"), { code: "UNREADABLE_FILE" });
 });
 
@@ -130,7 +130,7 @@ test("limits what an upload can cost", async () => {
   assert.equal(bomb.status, 413);
   assert.equal(bomb.data.code, "FILE_TOO_LARGE");
 
-  const big = await upload(token, Buffer.alloc(2 * 1024 * 1024 + 1, "a"));
+  const big = await upload(token, Buffer.alloc(4 * 1024 * 1024 + 1, "a"));
   assert.equal(big.status, 413);
 
   const wrongField = await upload(token, STATEMENT, "file");

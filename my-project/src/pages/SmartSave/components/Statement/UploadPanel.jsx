@@ -4,7 +4,7 @@ import { useState } from "react";
 import { BUTTON } from "../../../../components/ui/buttonStyles";
 
 const PROMISES = [
-  { icon: Trash2, title: "The file is not kept", text: "It is read in memory and discarded." },
+  { icon: Trash2, title: "The file is not kept", text: "It is read in memory and discarded, and so is a PDF password." },
   { icon: EyeOff, title: "Long numbers are hidden", text: "Account, card and phone numbers are masked." },
   { icon: ShieldCheck, title: "You decide what is saved", text: "Nothing is recorded until you import it." },
 ];
@@ -35,14 +35,14 @@ const UploadPanel = ({ busy, onFile, onUseRecords }) => {
         </span>
         <h2 id="upload-title" className="mt-5 text-xl font-bold text-slate-950">Upload a bank statement</h2>
         <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-slate-500">
-          CSV or Excel (.xlsx), up to 2 MB. Naira accounts only. Three months or more gives a better estimate.
+          PDF, Excel (.xlsx) or CSV, up to 4 MB. Naira accounts only. Three months or more gives a better estimate.
         </p>
 
         <label className={`${BUTTON.primary} mt-6 cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-blue-600 ${busy ? "pointer-events-none opacity-50" : ""}`}>
           {busy ? "Reading your statement…" : "Choose a file"}
           <input
             type="file"
-            accept=".csv,.xlsx,.txt,.pdf"
+            accept=".pdf,.csv,.xlsx,.txt"
             disabled={busy}
             className="sr-only"
             onChange={(event) => {
@@ -71,7 +71,7 @@ const UploadPanel = ({ busy, onFile, onUseRecords }) => {
           ))}
         </ul>
         <p className="mt-5 rounded-2xl bg-slate-50 p-4 text-sm leading-6 text-slate-600">
-          In your banking app, look for “Account statement” and choose Excel or CSV. We never ask for your bank login or PIN.
+          In your banking app, look for “Account statement”. Excel and CSV are read most reliably; a PDF must be the bank’s own file, not a scan or photo. We never ask for your bank login or PIN.
         </p>
       </section>
     </div>

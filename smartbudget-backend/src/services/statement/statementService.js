@@ -66,9 +66,9 @@ const markRecorded = async (userId, rows) => {
   return rows.map(({ importKey: _, ...row }, index) => ({ ...row, alreadyRecorded: imported[index] || take(rows[index]) }));
 };
 
-export const previewStatement = async (userId, buffer) => {
-  const { rows, skipped, skippedCount } = parseStatement(await readTables(buffer));
-  return { rows: await markRecorded(userId, withImportKeys(rows)), skipped, skippedCount };
+export const previewStatement = async (userId, buffer, { password } = {}) => {
+  const { rows, ...found } = parseStatement(await readTables(buffer, { password }));
+  return { ...found, rows: await markRecorded(userId, withImportKeys(rows)) };
 };
 
 const readRow = (row, index, latest) => {
