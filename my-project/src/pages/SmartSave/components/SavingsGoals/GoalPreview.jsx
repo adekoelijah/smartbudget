@@ -1,7 +1,6 @@
 import { formatDay } from "../SavingsForecast/forecast";
-import { formatSavingsCurrency } from "../../../../utils/smartSave/savingsFormatters";
 import { FEASIBILITY_STYLES } from "./goalEngine";
-import { describeSurplusBasis } from "./goalView";
+import { describeSurplusBasis, makeMoney } from "./goalView";
 
 const Figure = ({ label, value }) => (
   <div className="min-w-0">
@@ -100,7 +99,7 @@ const Affordability = ({ analysis, surplusState, money }) => {
 
 // The live plan beside the form. `analysis` is null until the amounts are valid.
 const GoalPreview = ({ analysis, goal, surplusState, currency = "NGN" }) => {
-  const money = (value) => formatSavingsCurrency(value, currency);
+  const money = makeMoney(currency);
   if (!analysis) return <Waiting>Enter a target amount to see what you would need to save.</Waiting>;
 
 

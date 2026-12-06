@@ -5,6 +5,7 @@ import express from "express";
 
 import protect from "../middleware/authMiddleware.js";
 import { createGoalEntry, getGoalEntries, reverseGoalEntry } from "../config/controllers/goalLedgerController.js";
+import { getGoalPace } from "../config/controllers/goalPaceController.js";
 import { getGoalSurplus } from "../config/controllers/goalSurplusController.js";
 import asyncHandler from "../utils/asyncHandler.js";
 
@@ -110,6 +111,13 @@ router.post(
  * Average monthly income minus spending from imported transactions.
  */
 router.get("/surplus", asyncHandler(getGoalSurplus));
+
+/**
+ * GET /api/savings/goals/pace
+ *
+ * Net saved per goal over the last three months.
+ */
+router.get("/pace", asyncHandler(getGoalPace));
 
 /**
  * GET /api/savings/goals/summary

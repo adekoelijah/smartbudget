@@ -2,9 +2,9 @@ import { Info, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
+import useGoalPace from "../../../../hooks/useGoalPace";
 import useGoalSurplus from "../../../../hooks/useGoalSurplus";
 import useSavingsGoals from "../../../../hooks/useSavingsGoals";
-import { formatSavingsCurrency } from "../../../../utils/smartSave/savingsFormatters";
 import { localDay } from "../SavingsForecast/forecast";
 import CoachPanel from "./CoachPanel";
 import DeleteSavingsGoalModal from "./DeleteSavingsGoalModal";
@@ -21,13 +21,13 @@ import {
   GoalsSkeleton,
 } from "./GoalsPageSections";
 import { overviewAdvice } from "./goalCoach";
-import { SORTS, findGoals, groupGoals, summarizeGoals } from "./goalView";
+import { SORTS, findGoals, groupGoals, makeMoney, summarizeGoals } from "./goalView";
 import { buildPlan } from "./goalsPlan";
 
 const CONTROL =
   "min-h-11 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100";
 
-const naira = (value) => formatSavingsCurrency(value, "NGN");
+const naira = makeMoney("NGN");
 
 const Toolbar = ({ query, sort, onChange }) => (
   <div className="mt-6 flex flex-col gap-3 sm:flex-row">
@@ -58,6 +58,7 @@ const Toolbar = ({ query, sort, onChange }) => (
 const SavingsGoalsPage = () => {
   const { goals, loading, loadError, busyId, reload, update, remove, setStatus, record, undo } = useSavingsGoals();
   const surplusState = useGoalSurplus();
+  const { recent, reload: reloadPace } = useGoalPace();
   // Search and sort live in the address bar, so reload and Back keep them.
   const [params, setParams] = useSearchParams();
   // At most one dialog is open: { type: "edit" | "delete" | "deposit" | "withdrawal" | "history", goal }
@@ -69,10 +70,10 @@ const SavingsGoalsPage = () => {
 
   const today = localDay(new Date());
   const plan = useMemo(
-    () => (goals ? buildPlan(goals, surplusState.surplus, today) : null),
+    () => (goals ? buildPlan(goals, surplusState.surplus, today, recent) : null),
     // `today` is rebuilt every render; the calendar day is what matters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [goals, surplusState.surplus, today.y, today.m, today.d]
+    [goals, surplusState.surplus, recent, today.y, today.m, today.d]
   );
 
   const setFilter = (name, value) =>
@@ -112,7 +113,8 @@ const SavingsGoalsPage = () => {
       today,
       money: naira,
     });
-    const first = plan.rows[0]?.goal;
+    // The goal asking most of each month is where a "what if" helps most.
+    const first = [...plan.rows].sort((a, b) => (b.analysis.required ?? 0) - (a.analysis.required ?? 0))[0]?.goal;
 
     return (
       <>
@@ -150,7 +152,7 @@ const SavingsGoalsPage = () => {
             ))}
           </div>
 
-          {advice && (
+          {advice && first && (
             <div className="xl:sticky xl:top-6 xl:mt-8">
               <CoachPanel label="Advice across your goals" advice={advice}>
                 <Link
@@ -170,7 +172,11 @@ const SavingsGoalsPage = () => {
   return (
     <div className="min-h-full bg-slate-50 px-4 py-6 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl">
-        <GoalsHeader isRefreshing={loading} onRefresh={() => { reload(); surplusState.reload(); }} />
+        <GoalsHeader isRefreshing={loading} onRefresh={() => {
+          reload();
+          surplusState.reload();
+          reloadPace();
+        }} />
 
         {actionError && <ErrorBanner title="Action could not be completed" message={actionError} />}
         {loadError && <ErrorBanner title="Unable to load savings goals" message={loadError} onRetry={reload} />}
@@ -183,9 +189,9 @@ const SavingsGoalsPage = () => {
         <GoalFormModal goal={dialog.goal} onClose={closeDialog} onSubmit={(changes) => update(dialog.goal.id, changes)} />
       )}
       {(dialog?.type === "deposit" || dialog?.type === "withdrawal") && (
-        <EntryDialog type={dialog.type} goal={current} onClose={closeDialog} onSubmit={(entry, key) => record(current.id, entry, key)} />
+        <EntryDialog type={dialog.type} goal={current} onClose={closeDialog} onSubmit={(entry, key) => record(current.id, entry, key).then(reloadPace)} />
       )}
-      {dialog?.type === "history" && <HistoryDialog goal={current} onClose={closeDialog} onUndo={(entryId) => undo(current.id, entryId)} />}
+      {dialog?.type === "history" && <HistoryDialog goal={current} onClose={closeDialog} onUndo={(entryId) => undo(current.id, entryId).then(reloadPace)} />}
       {dialog?.type === "delete" && (
         <DeleteSavingsGoalModal goal={dialog.goal} onClose={closeDialog} onConfirm={() => remove(dialog.goal.id)} />
       )}

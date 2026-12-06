@@ -67,16 +67,22 @@ export const monthlyTotals = (entries, now = new Date(), count = 6) => {
 
 // Average saved a month over the last three months, or since the goal began
 // if that is shorter. Rounded down: this is what was achieved, not what is owed.
+// The server sums the last three months per goal (goalPaceService), so the
+// overview can use paceFromNet without loading every entry.
+export const paceFromNet = (netMinor, createdAt, now = new Date()) => {
+  const age = createdAt ? now.getTime() - new Date(createdAt).getTime() : PACE_MONTHS * MONTH_MS;
+  const months = Math.min(Math.max(age / MONTH_MS, 1), PACE_MONTHS);
+
+  return fromMinor(Math.floor(Math.max(netMinor, 0) / months));
+};
+
 export const paceMonthly = (entries, createdAt, now = new Date()) => {
   const start = now.getTime() - PACE_MONTHS * MONTH_MS;
   const net = counted(entries)
     .filter(({ at }) => at.getTime() >= start && at <= now)
     .reduce((sum, entry) => sum + signedMinor(entry), 0);
 
-  const age = createdAt ? now.getTime() - new Date(createdAt).getTime() : PACE_MONTHS * MONTH_MS;
-  const months = Math.min(Math.max(age / MONTH_MS, 1), PACE_MONTHS);
-
-  return fromMinor(Math.floor(Math.max(net, 0) / months));
+  return paceFromNet(net, createdAt, now);
 };
 
 export const PACE_STYLES = Object.freeze({
@@ -105,4 +111,17 @@ export const paceStatus = (goal, now = new Date()) => {
 
   const shortfall = (expected - saved) / expected;
   return shortfall <= 0.05 ? "on_track" : shortfall <= 0.15 ? "slightly_behind" : "behind";
+};
+
+const SEVERITY = ["ahead", "on_track", "slightly_behind", "behind"];
+
+// The balance can look fine while recent saving is too slow to finish on time.
+// Show the worse of the two, so the badge never contradicts the projected finish.
+// With no recent saving the balance alone decides, which keeps a new goal's grace month.
+export const combineStatus = (byBalance, pace, required) => {
+  if (!byBalance || !pace || !required) return byBalance;
+
+  const ratio = pace / required;
+  const byPace = ratio >= 1 ? "on_track" : ratio >= 0.85 ? "slightly_behind" : "behind";
+  return SEVERITY.indexOf(byPace) > SEVERITY.indexOf(byBalance) ? byPace : byBalance;
 };

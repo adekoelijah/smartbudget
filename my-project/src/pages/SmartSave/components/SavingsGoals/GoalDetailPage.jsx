@@ -1,4 +1,4 @@
-import { ArrowLeft, History, Minus, Plus, TrendingUp } from "lucide-react";
+import { ArrowLeft, CalendarDays, Flag, History, Minus, Plus, Tag, Timer, TrendingUp } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
@@ -6,7 +6,6 @@ import { BUTTON } from "../../../../components/ui/buttonStyles";
 import useGoalEntries from "../../../../hooks/useGoalEntries";
 import useGoalSurplus from "../../../../hooks/useGoalSurplus";
 import useSavingsGoals from "../../../../hooks/useSavingsGoals";
-import { formatSavingsCurrency } from "../../../../utils/smartSave/savingsFormatters";
 import { forecastGoal, formatDay, localDay } from "../SavingsForecast/forecast";
 import CoachPanel from "./CoachPanel";
 import EntryDialog from "./EntryDialog";
@@ -15,13 +14,36 @@ import HistoryDialog from "./HistoryDialog";
 import { ErrorBanner } from "./GoalsPageSections";
 import { goalAdvice } from "./goalCoach";
 import { analyzeGoal, freeAfterOthers } from "./goalEngine";
-import { PACE_STYLES, monthlyTotals, paceMonthly, paceStatus } from "./goalProgress";
-import { STATUS_STYLES, categoryLabel, describeTimeRemaining, formatTargetDate, getDaysRemaining } from "./goalView";
+import { PACE_STYLES, combineStatus, monthlyTotals, paceMonthly, paceStatus } from "./goalProgress";
+import { STATUS_STYLES, categoryLabel, describeTimeRemaining, formatTargetDate, getDaysRemaining, makeMoney } from "./goalView";
 import { getMoneyActions } from "./ledgerForm";
 
 const GOALS_PATH = "/app/smart-save/goals";
 
 const toEngine = (goal) => ({ target: goal.targetAmount, saved: goal.currentAmount, targetDate: goal.targetDate });
+
+const Chip = ({ icon, strong, children }) => {
+  const Icon = icon;
+
+  return (
+    <li className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 ${strong ? "border-slate-300 bg-white text-slate-950" : "border-slate-200 bg-white"}`}>
+      <Icon className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+      {children}
+    </li>
+  );
+};
+
+// The projected finish in words, and whether it is after the target date.
+const describeFinish = ({ finishDay, targetDay }) => {
+  if (!finishDay) return { text: "Not at this pace", note: "Saving this amount does not finish the goal.", isLate: true };
+
+  const text = formatDay(finishDay, { month: "short", year: "numeric" });
+  const lateDays = targetDay ? Math.round((Date.UTC(finishDay.y, finishDay.m, finishDay.d) - Date.UTC(targetDay.y, targetDay.m, targetDay.d)) / 864e5) : 0;
+  if (lateDays <= 0) return { text, note: "On or before your target date", isLate: false };
+
+  const months = Math.round(lateDays / 30.4375);
+  return { text, note: months >= 1 ? `About ${months} ${months === 1 ? "month" : "months"} after your target date` : "Just after your target date", isLate: true };
+};
 
 const BackLink = () => (
   <Link to={GOALS_PATH} className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-blue-700 hover:underline">
@@ -98,18 +120,18 @@ const GoalDetailPage = () => {
     );
   }
 
-  const money = (value) => formatSavingsCurrency(value, goal.currency);
+  const money = makeMoney(goal.currency);
   const engineGoal = toEngine(goal);
   const analysis = analyzeGoal(engineGoal, today, free);
   const pace = entries ? paceMonthly(entries, goal.createdAt, now) : 0;
   const forecast = forecastGoal(engineGoal, pace, today);
   const gap = analysis.required === null ? 0 : Math.max(Math.round((analysis.required - pace) * 100) / 100, 0);
-  const pacing = paceStatus(goal, now);
+  const pacing = combineStatus(paceStatus(goal, now), pace, analysis.required);
   const badge = goal.status === "active" && pacing ? PACE_STYLES[pacing] : STATUS_STYLES[goal.status];
   const days = goal.status === "completed" ? null : getDaysRemaining(goal.targetDate);
   const actions = getMoneyActions(goal);
 
-  const projected = forecast.finishDay ? formatDay(forecast.finishDay, { month: "short", year: "numeric" }) : "Not at this pace";
+  const finish = describeFinish(forecast);
   const advice = goalAdvice({ goal, analysis, pace, entriesCount: entries?.length ?? 0, surplus: surplusState.surplus, today, money });
   const afterChange = async (change) => {
     await change();
@@ -119,13 +141,19 @@ const GoalDetailPage = () => {
   return (
     <Shell>
       <BackLink />
-      <header className="mt-1 flex flex-wrap items-start justify-between gap-3">
+      <header className="mt-2 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="break-words text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl">{goal.name}</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            {categoryLabel(goal.category)} · {goal.priority[0].toUpperCase() + goal.priority.slice(1)} priority · target {formatTargetDate(goal.targetDate)}
-            {days !== null && <> · <strong className="text-slate-800">{days > 0 ? `${describeTimeRemaining(days)} left` : describeTimeRemaining(days)}</strong></>}
-          </p>
+          <h1 className="break-words text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">{goal.name}</h1>
+          <ul className="mt-3 flex flex-wrap gap-2 text-xs font-semibold text-slate-700">
+            <Chip icon={Tag}>{categoryLabel(goal.category)}</Chip>
+            <Chip icon={Flag}>{goal.priority[0].toUpperCase() + goal.priority.slice(1)} priority</Chip>
+            <Chip icon={CalendarDays}>Target {formatTargetDate(goal.targetDate)}</Chip>
+            {days !== null && (
+              <Chip icon={Timer} strong>
+                {days > 0 ? `${describeTimeRemaining(days)} left` : describeTimeRemaining(days)}
+              </Chip>
+            )}
+          </ul>
         </div>
         <span className={`shrink-0 rounded-full border px-3 py-1 text-xs font-semibold ${badge.className}`}>{badge.label}</span>
       </header>
@@ -156,7 +184,7 @@ const GoalDetailPage = () => {
       </div>
 
       <div className="mt-5 space-y-5">
-        <ProgressCard goal={goal} analysis={analysis} pace={pace} projected={projected} gap={gap} />
+        <ProgressCard goal={goal} analysis={analysis} pace={pace} finish={finish} gap={gap} money={money} />
 
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
           <div className="space-y-5">
@@ -164,7 +192,7 @@ const GoalDetailPage = () => {
             {entries && <ContributionsChart months={monthlyTotals(entries, now)} required={analysis.required} money={money} />}
             {!entries && !entriesState.error && <div role="status" aria-label="Loading contributions" className="h-64 animate-pulse rounded-3xl bg-slate-200" />}
             {goal.remainingAmount > 0 && !analysis.isOverdue && entries && (
-              <WhatIfCard key={`${pace}-${goal.currentAmount}`} goal={goal} engineGoal={engineGoal} pace={pace} required={analysis.required} today={today} />
+              <WhatIfCard key={`${pace}-${goal.currentAmount}`} engineGoal={engineGoal} pace={pace} required={analysis.required} today={today} money={money} />
             )}
           </div>
 
