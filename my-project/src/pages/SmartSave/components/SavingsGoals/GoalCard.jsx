@@ -15,6 +15,8 @@ import { Link } from "react-router-dom";
 
 import { BUTTON } from "../../../../components/ui/buttonStyles";
 import { formatSavingsCurrency } from "../../../../utils/smartSave/savingsFormatters";
+import { FEASIBILITY_STYLES } from "./goalEngine";
+import { PACE_STYLES } from "./goalProgress";
 import ProgressRing from "./ProgressRing";
 import {
   STATUS_STYLES,
@@ -69,9 +71,11 @@ const ActionButton = ({ icon, label, goalName, onClick, disabled, hoverClassName
   );
 };
 
-const GoalCard = ({ goal, isBusy, onEdit, onDelete, onPause, onResume, onMoney }) => {
+// `row` is the goal's place in the plan: how it is pacing and whether it is affordable.
+const GoalCard = ({ goal, row, isBusy, onEdit, onDelete, onPause, onResume, onMoney }) => {
   const { name, description, currency, status, progress, targetDate } = goal;
-  const style = STATUS_STYLES[status] ?? STATUS_STYLES.active;
+  const style = (status === "active" && row?.pace && PACE_STYLES[row.pace]) || STATUS_STYLES[status] || STATUS_STYLES.active;
+  const fit = row && row.analysis.status !== "unknown" ? FEASIBILITY_STYLES[row.analysis.status] : null;
   const actions = getGoalActions(status);
   const moneyActions = getMoneyActions(goal);
   const daysRemaining = status === "completed" ? null : getDaysRemaining(targetDate);
@@ -123,6 +127,7 @@ const GoalCard = ({ goal, isBusy, onEdit, onDelete, onPause, onResume, onMoney }
           <p className="break-words rounded-xl bg-blue-50 px-3 py-2 text-sm text-blue-900">
             <strong>{money(monthly)}</strong> a month to finish on time
             {goal.plannedAmount > 0 && goal.frequency === "monthly" && <> · you plan {money(goal.plannedAmount)}</>}
+            {fit && <> · {fit.label.toLowerCase()} for you</>}
           </p>
         )}
 
@@ -143,6 +148,16 @@ const GoalCard = ({ goal, isBusy, onEdit, onDelete, onPause, onResume, onMoney }
             </Chip>
           )}
         </ul>
+      </div>
+
+      <div className="px-5 pb-2">
+        <Link
+          to={`/app/smart-save/goals/${goal.id}`}
+          aria-label={`View plan and advice for ${title}`}
+          className="inline-flex min-h-10 items-center text-sm font-semibold text-blue-700 hover:underline"
+        >
+          View plan &amp; advice →
+        </Link>
       </div>
 
       <div className="flex flex-wrap gap-2 px-5 pb-4">

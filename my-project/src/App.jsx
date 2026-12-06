@@ -92,6 +92,20 @@ const SavingsGoalsPage = lazy(
     )
 );
 
+const CreateGoalPage = lazy(
+  () =>
+    import(
+      "./pages/SmartSave/components/SavingsGoals/CreateGoalPage.jsx"
+    )
+);
+
+const GoalDetailPage = lazy(
+  () =>
+    import(
+      "./pages/SmartSave/components/SavingsGoals/GoalDetailPage.jsx"
+    )
+);
+
 const SavingsActivityPage = lazy(
   () =>
     import(
@@ -351,6 +365,9 @@ const App = () => {
     path="goals"
     element={<SavingsGoalsPage />}
   />
+
+  <Route path="goals/new" element={<CreateGoalPage />} />
+  <Route path="goals/:goalId" element={<GoalDetailPage />} />
 
   {/* -----------------------------------------
       Savings Activity

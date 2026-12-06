@@ -35,3 +35,19 @@ export const reverseEntry = async (goalId, entryId) => (await api.post(`${PATH}/
 export const deleteGoal = async (id) => {
   await api.delete(`${PATH}/${id}`);
 };
+
+// Average monthly income minus spending from imported statements.
+export const getSurplus = async () => (await api.get(`${PATH}/surplus`)).data.data;
+
+// Every entry for a goal, newest first, so charts and pace see the whole history.
+export const listAllEntries = async (goalId) => {
+  const all = [];
+
+  for (let page = 1; page <= MAX_PAGES; page += 1) {
+    const { data } = await api.get(`${PATH}/${goalId}/entries`, { params: { page, limit: 100 } });
+    all.push(...data.data);
+    if (page >= (data.meta?.pagination?.totalPages ?? 1)) break;
+  }
+
+  return all;
+};
