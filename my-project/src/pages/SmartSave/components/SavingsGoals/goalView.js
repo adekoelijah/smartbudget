@@ -2,6 +2,7 @@
 // normalized by useSavingsGoals.
 
 import { subtractMoney, sumMoney } from "../../../../utils/money";
+import { formatSavingsCurrency } from "../../../../utils/smartSave/savingsFormatters";
 import { localDay, requiredMonthly, toAmount } from "../SavingsForecast/forecast";
 
 const DAY_IN_MS = 24 * 60 * 60 * 1000;
@@ -199,3 +200,7 @@ export const describeSurplusBasis = (surplus) => {
   const months = `${surplus.monthsUsed} ${surplus.monthsUsed === 1 ? "month" : "months"}`;
   return `Based on ${months} of statements${surplus.confidence === "low" ? ", so treat it as a rough guide" : ""}`;
 };
+
+// Whole amounts drop the ".00" so figures are easier to scan.
+export const makeMoney = (currency) => (value) =>
+  formatSavingsCurrency(value, { currency, minimumFractionDigits: Number.isInteger(value) ? 0 : 2 });

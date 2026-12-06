@@ -45,3 +45,21 @@ describe("buildPlan", () => {
     expect(buildPlan([], { averageSurplus: 10 }, today)).toMatchObject({ needed: 0, rows: [] });
   });
 });
+
+describe("buildPlan pace", () => {
+  const now = new Date("2026-12-06T10:00:00Z");
+  const old = (id) => goal(id, 1300000, 600000, { createdAt: "2026-01-01T00:00:00Z", targetDate: "2027-12-31T00:00:00.000Z" });
+
+  it("stops calling a goal on track when recent saving is far too slow", () => {
+    const slow = buildPlan([old("a")], null, today, new Map([["a", 12000]]), now);
+    const fast = buildPlan([old("a")], null, today, new Map([["a", 300000]]), now);
+
+    expect(slow.byId.get("a").pace).toBe("behind");
+    expect(fast.byId.get("a").pace).not.toBe("behind");
+  });
+
+  it("falls back to the balance alone when recent saving is unknown", () => {
+    const withoutPace = buildPlan([old("a")], null, today, null, now).byId.get("a").pace;
+    expect(withoutPace).toBe(buildPlan([old("a")], null, today, undefined, now).byId.get("a").pace);
+  });
+});

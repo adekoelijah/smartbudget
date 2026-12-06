@@ -1,9 +1,8 @@
 import { AlertCircle, Plus, RefreshCw, Target } from "lucide-react";
 import { Link } from "react-router-dom";
 
-import { formatSavingsCurrency } from "../../../../utils/smartSave/savingsFormatters";
 import { FEASIBILITY_STYLES } from "./goalEngine";
-import { describeSurplusBasis } from "./goalView";
+import { describeSurplusBasis, makeMoney } from "./goalView";
 
 const PRIMARY_BUTTON =
   "inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600";
@@ -13,7 +12,7 @@ export const NEW_GOAL_PATH = "/app/smart-save/goals/new";
 export const GoalsHeader = ({ isRefreshing, onRefresh }) => (
   <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
     <div className="min-w-0">
-      <h1 className="text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl">Savings goals</h1>
+      <h1 className="text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">Savings goals</h1>
       <p className="mt-1 text-sm text-slate-500">Plan for what is next. We do the maths and give you advice from your own numbers.</p>
     </div>
 
@@ -39,7 +38,7 @@ export const GoalsHeader = ({ isRefreshing, onRefresh }) => (
 const Tile = ({ label, value, note, tone = "text-white" }) => (
   <div className="min-w-0 rounded-2xl bg-white/5 p-4">
     <dt className="text-xs font-medium text-slate-400">{label}</dt>
-    <dd className={`mt-1 break-words text-xl font-extrabold tracking-tight sm:text-2xl ${tone}`}>{value}</dd>
+    <dd className={`mt-1 break-words text-xl font-bold tracking-tight sm:text-2xl ${tone}`}>{value}</dd>
     {note && <p className="mt-1 text-xs leading-5 text-slate-400">{note}</p>}
   </div>
 );
@@ -49,8 +48,8 @@ const HEALTH_TONE = { comfortable: "text-emerald-300", tight: "text-amber-300", 
 // `plan` is from buildPlan; `surplusState` from useGoalSurplus.
 export const GoalsOverview = ({ summary, plan, surplusState }) => {
   const { isMixedCurrency, currency } = summary;
-  const money = (amount) => formatSavingsCurrency(amount, currency);
-  const naira = (amount) => formatSavingsCurrency(amount, "NGN");
+  const money = makeMoney(currency);
+  const naira = makeMoney("NGN");
   const { surplus, loading, error, reload } = surplusState;
   const { health } = plan;
   const percent = health.ratio === null ? null : Math.round(health.ratio * 100);
@@ -87,13 +86,13 @@ export const GoalsOverview = ({ summary, plan, surplusState }) => {
         <Tile
           label="Plan health"
           tone={HEALTH_TONE[health.status]}
-          value={FEASIBILITY_STYLES[health.status].label + (percent === null ? "" : ` · ${percent}%`)}
+          value={FEASIBILITY_STYLES[health.status].label}
           note={
             health.status === "unknown"
               ? "Import a bank statement to check your plan."
-              : health.spare >= 0
-                ? `${naira(health.spare)} spare each month`
-                : `${naira(Math.abs(health.spare))} short each month`
+              : `${percent}% of your spare money is planned. ${
+                  health.spare >= 0 ? `${naira(health.spare)} left each month.` : `${naira(Math.abs(health.spare))} short each month.`
+                }`
           }
         />
       </dl>

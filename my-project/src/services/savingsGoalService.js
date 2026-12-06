@@ -39,6 +39,9 @@ export const deleteGoal = async (id) => {
 // Average monthly income minus spending from imported statements.
 export const getSurplus = async () => (await api.get(`${PATH}/surplus`)).data.data;
 
+// Net saved per goal over the last three months: [{ goalId, saved }].
+export const getRecentSaved = async () => (await api.get(`${PATH}/pace`)).data.data;
+
 // Every entry for a goal, newest first, so charts and pace see the whole history.
 export const listAllEntries = async (goalId) => {
   const all = [];

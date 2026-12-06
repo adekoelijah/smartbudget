@@ -1,31 +1,36 @@
+import { CheckCircle2, Clock } from "lucide-react";
 import { useState } from "react";
 
-import { formatSavingsCurrency } from "../../../../utils/smartSave/savingsFormatters";
 import { forecastGoal, formatDay } from "../SavingsForecast/forecast";
 
-const Stat = ({ label, value, tone = "text-slate-950" }) => (
-  <div className="min-w-0">
-    <dt className="text-xs text-slate-500">{label}</dt>
-    <dd className={`mt-0.5 break-words text-base font-bold sm:text-lg ${tone}`}>{value}</dd>
+const Tile = ({ label, children, note, noteClassName = "text-slate-400" }) => (
+  <div className="min-w-0 rounded-2xl bg-white/5 p-4">
+    <dt className="text-xs font-medium text-slate-400">{label}</dt>
+    <dd className="mt-1 break-words text-lg font-bold text-white">{children}</dd>
+    {note && <p className={`mt-1 text-xs leading-5 ${noteClassName}`}>{note}</p>}
   </div>
 );
 
-export const ProgressCard = ({ goal, analysis, pace, projected, gap }) => {
-  const money = (value) => formatSavingsCurrency(value, goal.currency);
+// `finish` is { text, note, isLate } describing the projected finish.
+export const ProgressCard = ({ goal, analysis, pace, finish, gap, money }) => {
   const percent = Math.floor(goal.progress);
   const isDone = goal.remainingAmount <= 0;
+  const FinishIcon = finish.isLate ? Clock : CheckCircle2;
 
   return (
-    <section aria-labelledby="progress-title" className="rounded-3xl border border-slate-200 bg-white p-6">
+    <section aria-labelledby="progress-title" className="rounded-3xl bg-slate-950 p-6 sm:p-8">
       <h2 id="progress-title" className="sr-only">
         Progress
       </h2>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <p className="break-words text-3xl font-extrabold tracking-tight text-slate-950">
-          {money(goal.currentAmount)} <span className="text-base font-medium text-slate-500">of {money(goal.targetAmount)}</span>
-        </p>
-        <p className="text-sm font-semibold text-blue-700">
-          {percent}% saved{!isDone && <> · {money(goal.remainingAmount)} to go</>}
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0">
+          <p className="text-sm font-medium text-slate-400">Saved so far</p>
+          <p className="mt-1 break-words text-4xl font-extrabold tracking-tight text-white sm:text-5xl">{money(goal.currentAmount)}</p>
+          <p className="mt-1 text-sm text-slate-400">of {money(goal.targetAmount)} target</p>
+        </div>
+        <p className="text-right">
+          <span className="block text-3xl font-extrabold text-blue-400">{percent}%</span>
+          <span className="text-sm text-slate-400">{isDone ? "Goal reached" : `${money(goal.remainingAmount)} to go`}</span>
         </p>
       </div>
 
@@ -35,17 +40,26 @@ export const ProgressCard = ({ goal, analysis, pace, projected, gap }) => {
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percent}
-        className="mt-4 h-3 overflow-hidden rounded-full bg-slate-100"
+        className="mt-6 h-3 overflow-hidden rounded-full bg-white/10"
       >
-        <div className="h-full rounded-full bg-blue-600" style={{ width: `${goal.progress}%` }} />
+        <div className="h-full rounded-full bg-blue-500" style={{ width: `${goal.progress}%` }} />
       </div>
 
       {!isDone && !analysis.isOverdue && (
-        <dl className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <Stat label="Needed to finish on time" value={`${money(analysis.required)} a month`} />
-          <Stat label="Your actual pace" value={`${money(pace)} a month`} />
-          <Stat label="Projected finish" value={projected} tone={gap > 0 ? "text-amber-700" : "text-emerald-700"} />
-          <Stat label="Gap to close" value={gap > 0 ? `${money(gap)} a month` : "None"} />
+        <dl className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <Tile label="Needed to finish on time">{money(analysis.required)} a month</Tile>
+          <Tile label="Your actual pace" note="Average of the last 3 months">
+            {money(pace)} a month
+          </Tile>
+          <Tile label="Projected finish" note={finish.note} noteClassName={finish.isLate ? "text-amber-300" : "text-emerald-300"}>
+            <span className="inline-flex items-center gap-2">
+              <FinishIcon className={`h-4 w-4 shrink-0 ${finish.isLate ? "text-amber-300" : "text-emerald-300"}`} aria-hidden="true" />
+              {finish.text}
+            </span>
+          </Tile>
+          <Tile label="Gap to close" note={gap > 0 ? "more each month to finish on time" : "You are saving enough"}>
+            {gap > 0 ? money(gap) : "None"}
+          </Tile>
         </dl>
       )}
     </section>
@@ -108,9 +122,8 @@ export const ContributionsChart = ({ months, required, money }) => {
 
 const STEP = 1000;
 
-export const WhatIfCard = ({ goal, engineGoal, pace, required, today }) => {
+export const WhatIfCard = ({ engineGoal, pace, required, today, money }) => {
   const [extra, setExtra] = useState(0);
-  const money = (value) => formatSavingsCurrency(value, goal.currency);
   const max = Math.ceil(Math.max(required ?? 0, pace, 10 * STEP) / STEP) * STEP;
   const monthly = Math.round((pace + extra) * 100) / 100;
   const { months, finishDay, targetDay } = forecastGoal(engineGoal, monthly, today);
