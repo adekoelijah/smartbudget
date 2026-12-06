@@ -153,6 +153,7 @@ export const toGoal = (raw) => {
     remainingAmount: Math.max(subtractMoney(targetAmount, currentAmount), 0),
     progress: targetAmount > 0 ? Math.min(100, (currentAmount / targetAmount) * 100) : 0,
     targetDate: raw.targetDate ?? null,
+    createdAt: raw.createdAt ?? null,
     plannedAmount: toAmount(raw.plannedContributionAmount),
     frequency: raw.contributionFrequency || "monthly",
   };
@@ -189,4 +190,12 @@ export const findGoals = (goals, { query = "", sort = "date" } = {}) => {
   return goals
     .filter((goal) => `${goal.name} ${goal.description} ${categoryLabel(goal.category)}`.toLowerCase().includes(text))
     .sort(compare);
+};
+
+// Where the spare-money figure comes from, said plainly.
+export const describeSurplusBasis = (surplus) => {
+  if (!surplus || surplus.monthsUsed === 0) return "No bank statement months yet";
+
+  const months = `${surplus.monthsUsed} ${surplus.monthsUsed === 1 ? "month" : "months"}`;
+  return `Based on ${months} of statements${surplus.confidence === "low" ? ", so treat it as a rough guide" : ""}`;
 };

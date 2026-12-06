@@ -39,7 +39,7 @@ const useSavingsGoals = () => {
   const mutate = useCallback(
     async (change, fallback) => {
       try {
-        await change();
+        return await change();
       } catch (error) {
         throw toError(error, fallback);
       } finally {
