@@ -585,6 +585,18 @@ const SavingsChallengeSchema = new Schema(
     },
 
     /* =====================================================
+       GOAL LINK
+       Deposits on this goal count towards the challenge.
+    ===================================================== */
+
+    savingGoal: {
+      type: Schema.Types.ObjectId,
+      ref: "SavingsGoal",
+      default: null,
+      index: true,
+    },
+
+    /* =====================================================
        ACCOUNT LINK
     ===================================================== */
 

@@ -335,6 +335,10 @@ export const createSavingsChallenge =
                 challengeType: body.challengeType ?? "fixed_amount",
                 difficulty: body.difficulty ?? "beginner",
                 currency: body.currency ?? "NGN",
+                // Deposits on this goal count towards the challenge. Chosen by the
+                // server, not the client: a deposit bigger than what is left still counts.
+                savingGoal: body.savingGoal ?? null,
+                allowOverContribution: true,
                 target: body.target,
                 frequency: body.frequency,
                 startDate: body.startDate,

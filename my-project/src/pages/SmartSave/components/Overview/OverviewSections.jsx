@@ -17,6 +17,17 @@ const Bar = ({ label, percent, tone = "bg-blue-600", track = "bg-slate-100" }) =
   </div>
 );
 
+const LOADING = "Loading…";
+
+const Placeholder = () => (
+  <div role="status" className="mt-3 animate-pulse space-y-2.5">
+    <span className="sr-only">Loading</span>
+    <div aria-hidden="true" className="h-4 w-2/3 rounded bg-slate-200" />
+    <div aria-hidden="true" className="h-4 w-1/2 rounded bg-slate-200" />
+  </div>
+);
+
+// undefined means a figure is still loading; null means it could not be loaded.
 export const SummaryBand = ({ summary, savedThisMonth, attention }) => (
   <section aria-label="Savings summary" className="rounded-3xl bg-slate-950 p-6 sm:p-8">
     <p className="text-sm font-medium text-slate-400">Saved towards your goals</p>
@@ -30,9 +41,9 @@ export const SummaryBand = ({ summary, savedThisMonth, attention }) => (
     </div>
     <dl className="mt-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-3">
       {[
-        ["Saved this month", savedThisMonth === null ? "Unavailable" : naira(savedThisMonth)],
-        ["Planned each month", summary.plannedMonthly === null ? "Unavailable" : naira(summary.plannedMonthly)],
-        ["Goals needing attention", attention ?? "Unavailable"],
+        ["Saved this month", savedThisMonth === undefined ? LOADING : savedThisMonth === null ? "Unavailable" : naira(savedThisMonth)],
+        ["Planned each month", summary.plannedMonthly === undefined ? LOADING : summary.plannedMonthly === null ? "Unavailable" : naira(summary.plannedMonthly)],
+        ["Goals needing attention", attention === undefined ? LOADING : (attention ?? "Unavailable")],
       ].map(([label, value]) => (
         <div key={label} className="min-w-0 rounded-2xl bg-white/5 p-4">
           <dt className="text-xs font-medium text-slate-400">{label}</dt>
@@ -49,6 +60,7 @@ const Quiet = ({ children }) => <p className="mt-3 text-sm leading-6 text-slate-
 export const Attention = ({ items, complete, insights, onRetry }) => (
   <Panel title="Needs your attention" link={{ to: "/app/smart-save/insights", label: "All insights" }}>
     <SectionError section={insights} onRetry={onRetry} />
+    {insights.pending && <Placeholder />}
     {complete && items.length === 0 && (
       <p className="mt-3 flex gap-2 rounded-2xl bg-emerald-50 p-3.5 text-sm leading-6 text-emerald-800">
         <CheckCircle2 className="mt-1 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -123,6 +135,7 @@ export const Goals = ({ summary }) => (
 export const RecentActivity = ({ section, onRetry }) => (
   <Panel title="Recent activity" link={{ to: "/app/smart-save/activity", label: "All activity" }}>
     <SectionError section={section} onRetry={onRetry} />
+    {section.pending && <Placeholder />}
     {section.data?.items.length === 0 && <Quiet>No savings have been recorded yet.</Quiet>}
     {section.data?.items.length > 0 && (
       <ul className="mt-2 divide-y divide-slate-100">
@@ -153,6 +166,7 @@ export const EmergencyFund = ({ section, onRetry }) => {
   return (
     <Panel title="Emergency fund" link={fund && { to: "/app/smart-save/emergency-fund", label: "Manage fund" }}>
       <SectionError section={section} onRetry={onRetry} />
+      {section.pending && <Placeholder />}
       {fund === null && (
         <>
           <Quiet>See how many months of essential expenses your savings would cover.</Quiet>

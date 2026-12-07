@@ -129,6 +129,9 @@ export const projectionPoints = (goal, monthly, today) => {
 
   for (let count = 0; count < horizon; count += step) counts.push(count);
   counts.push(horizon);
+  // The last deposit before the target date gets its own point, so the chart can mark it.
+  if (deposits > 0 && deposits <= horizon && !counts.includes(deposits)) counts.push(deposits);
+  counts.sort((x, y) => x - y);
 
   const balance = (count, amount) =>
     fromMinor(Math.min(Math.max(toMinor(goal.target), toMinor(goal.saved)), toMinor(goal.saved) + count * toMinor(amount)));
@@ -138,6 +141,7 @@ export const projectionPoints = (goal, monthly, today) => {
     label: count === 0 ? "Now" : shortMonth(addMonths(today, count - 1)),
     pace: balance(count, monthly),
     needed: required === null ? null : balance(count, required),
+    isTarget: count === deposits,
   }));
 };
 

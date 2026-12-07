@@ -10,21 +10,20 @@ import { planLink } from "../SavingsStrategies/strategyView";
 const LIMIT = 4;
 const NEEDS_ATTENTION = ["at_risk", "attention"];
 
-// `settled` holds one Promise.allSettled result per section. A section that
-// fails keeps what it showed before, and reports the error beside it.
-export const mergeSections = (previous, keys, settled) =>
-  Object.fromEntries(
-    keys.map((key, index) => {
-      const result = settled[index];
+const failure = (reason) => reason?.response?.data?.message || "This could not be loaded.";
 
-      return [
-        key,
-        result.status === "fulfilled"
-          ? { data: result.value, error: "" }
-          : { data: previous?.[key]?.data, error: result.reason?.response?.data?.message || "This could not be loaded." },
-      ];
-    })
-  );
+// One section's next state. A section that fails keeps what it showed before.
+export const settleSection = (previous, result) =>
+  result.status === "fulfilled"
+    ? { data: result.value, error: "" }
+    : { data: previous?.data, error: failure(result.reason) };
+
+// Sections not yet answered, so the page can fill in as each one arrives.
+export const pendingSections = (keys) => Object.fromEntries(keys.map((key) => [key, { data: undefined, error: "", pending: true }]));
+
+// `settled` holds one Promise.allSettled result per section.
+export const mergeSections = (previous, keys, settled) =>
+  Object.fromEntries(keys.map((key, index) => [key, settleSection(previous?.[key], settled[index])]));
 
 export const summarizeOverview = (rawGoals, rawPlans, today) => {
   const goals = rawGoals.map(toGoal);

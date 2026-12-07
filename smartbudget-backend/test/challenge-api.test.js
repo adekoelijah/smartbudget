@@ -20,10 +20,16 @@ after(async () => server?.stop());
 
 const post = (token, path, body) => server.request("POST", PATH + path, { token, body });
 
+// Every challenge is tied to a goal, so each user starts with one.
+const goalFor = async (token) =>
+  (await server.request("POST", "/api/savings/goals", { token, body: { name: "Car", targetAmount: 500000, targetDate: day(300) } })).data.data._id;
+
 test("a client cannot choose status, source, rewards or template flags", async () => {
   const { token } = await createUser();
+  const savingGoal = await goalFor(token);
 
   const res = await post(token, "", challenge({
+    savingGoal,
     status: "completed",
     source: "admin",
     isTemplate: true,
@@ -53,20 +59,22 @@ test("a client cannot choose status, source, rewards or template flags", async (
 
 test("percentage and incremental challenges can be created with their extra fields", async () => {
   const { token } = await createUser();
+  const savingGoal = await goalFor(token);
 
   for (const [challengeType, target] of [
     ["percentage", { targetAmount: 1000, percentage: 10 }],
     ["incremental", { targetAmount: 1000, startingAmount: 100, incrementAmount: 50 }],
   ]) {
-    const res = await post(token, "", challenge({ challengeType, target }));
+    const res = await post(token, "", challenge({ challengeType, target, savingGoal }));
     assert.equal(res.status, 201, JSON.stringify(res.data));
   }
 });
 
 test("a challenge whose end date has passed cannot be started", async () => {
   const { token } = await createUser();
-  const old = (await post(token, "", challenge({ startDate: day(-40), endDate: day(-2) }))).data.data;
-  const current = (await post(token, "", challenge({ endDate: day(0) }))).data.data;
+  const savingGoal = await goalFor(token);
+  const old = (await post(token, "", challenge({ savingGoal, startDate: day(-40), endDate: day(-2) }))).data.data;
+  const current = (await post(token, "", challenge({ savingGoal, endDate: day(0) }))).data.data;
 
   const late = await post(token, `/${old._id}/activate`);
   assert.equal(late.status, 409, JSON.stringify(late.data));
