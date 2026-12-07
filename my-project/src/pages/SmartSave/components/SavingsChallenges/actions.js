@@ -9,4 +9,6 @@ export const ACTIONS = Object.freeze({
   },
   cancel: { label: "Cancel challenge", style: "danger", confirm: "A cancelled challenge cannot be restarted." },
   delete: { label: "Delete", style: "danger", confirm: "This removes the challenge from your list." },
+  // Handled by the page: opens a new challenge, pre-filled from this one.
+  repeat: { label: "Try again", style: "primary" },
 });

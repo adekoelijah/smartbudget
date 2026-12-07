@@ -36,6 +36,8 @@ const Hover = ({ active, payload, money }) => {
 
 const SavingsProjectionChart = ({ points, target, currency }) => {
   const money = (value) => formatSavingsCurrency(value, currency);
+  // The chart marks the last deposit before the target date.
+  const targetLabel = points.find((point) => point.isTarget && point.count > 0)?.label;
   const series = SERIES.filter(({ key }) => points.some((point) => point[key] !== null));
 
   return (
@@ -68,6 +70,9 @@ const SavingsProjectionChart = ({ points, target, currency }) => {
             />
             <Tooltip content={<Hover money={money} />} />
             <ReferenceLine y={target} stroke="#64748b" strokeDasharray="2 3" />
+            {targetLabel && (
+              <ReferenceLine x={targetLabel} stroke="#64748b" strokeDasharray="2 3" label={{ value: "Target date", position: "insideTopLeft", fontSize: 11, fill: "#475569" }} />
+            )}
             {series.map(({ key, color, dash }) => (
               <Line
                 key={key}

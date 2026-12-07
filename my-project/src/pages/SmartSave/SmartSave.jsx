@@ -1,5 +1,5 @@
 import { RefreshCw, Target } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { BUTTON } from "../../components/ui/buttonStyles";
@@ -37,16 +37,24 @@ const SmartSaveOverviewPage = () => {
   // Fixed for the visit, so figures cannot shift between renders.
   const [today] = useState(() => localDay(new Date()));
 
+  const { goals, plans, insights, activity, fund } = sections;
+  // Recomputed only when a section changes, not on every render.
+  const derived = useMemo(() => {
+    if (!goals.data) return null;
+
+    return {
+      summary: summarizeOverview(goals.data, plans.data, today),
+      attention: findAttention({ goals: goals.data, plans: plans.data, insights: insights.data }, today),
+    };
+  }, [goals.data, plans.data, insights.data, today]);
+
   const renderContent = () => {
-    if (!sections) return <Loading />;
-
-    const { goals, plans, insights, activity, fund } = sections;
     // Everything else on the page is about goals, so their first load matters most.
-    if (!goals.data) return <SectionError section={goals} onRetry={reload} />;
+    if (!derived) return goals.pending ? <Loading /> : <SectionError section={goals} onRetry={reload} />;
 
-    const summary = summarizeOverview(goals.data, plans.data, today);
-    const attention = findAttention({ goals: goals.data, plans: plans.data, insights: insights.data }, today);
+    const { summary, attention } = derived;
     const complete = Boolean(plans.data && insights.data);
+    const loadingFigure = (section, value) => (section.pending ? undefined : value);
 
     return (
       <div className="mt-6 space-y-6">
@@ -55,9 +63,9 @@ const SmartSaveOverviewPage = () => {
         {summary.hasGoals ? (
           <>
             <SummaryBand
-              summary={summary}
-              savedThisMonth={activity.data?.totals.savedThisMonth ?? null}
-              attention={complete ? attention.length : null}
+              summary={plans.pending ? { ...summary, plannedMonthly: undefined } : summary}
+              savedThisMonth={loadingFigure(activity, activity.data?.totals.savedThisMonth ?? null)}
+              attention={plans.pending || insights.pending ? undefined : complete ? attention.length : null}
             />
             <Attention items={attention} complete={complete} insights={insights} onRetry={reload} />
             <Goals summary={summary} />

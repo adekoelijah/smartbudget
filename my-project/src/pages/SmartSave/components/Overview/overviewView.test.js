@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findAttention, mergeSections, summarizeOverview } from "./overviewView.js";
+import { findAttention, mergeSections, pendingSections, settleSection, summarizeOverview } from "./overviewView.js";
 
 const today = { y: 2026, m: 0, d: 1 };
 const money = (value) => ({ $numberDecimal: String(value) });
@@ -55,5 +55,11 @@ describe("smart save overview", () => {
     expect(items.map(({ goalId }) => goalId)).toEqual(["a", "b"]);
     expect(items[1].step.to).toBe("/app/smart-save/plans?goal=b&amount=83.34");
     expect(findAttention({ goals, plans: undefined, insights: undefined }, today)).toEqual([]);
+  });
+
+  it("settles one section at a time and starts with all pending", () => {
+    expect(pendingSections(["a"])).toEqual({ a: { data: undefined, error: "", pending: true } });
+    expect(settleSection(undefined, { status: "fulfilled", value: 5 })).toEqual({ data: 5, error: "" });
+    expect(settleSection({ data: 5 }, { status: "rejected", reason: { response: { data: { message: "Down" } } } })).toEqual({ data: 5, error: "Down" });
   });
 });

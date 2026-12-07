@@ -5,6 +5,7 @@ import mongoose from "mongoose";
 
 import SavingsChallenge from "../models/SavingsChallenge.js";
 import SavingContribution from "../models/SavingContribution.js";
+import { expireOverdueChallenges, resolveLinkedGoal } from "./challengeLifecycleService.js";
 
 /* =========================================================
    CONSTANTS
@@ -615,6 +616,7 @@ export const createSavingsChallenge =
     startDate,
     endDate,
     status = "draft",
+    savingGoal = null,
     savingAccount = null,
     savingPlan = null,
     autoSaveEnabled = false,
@@ -672,6 +674,19 @@ export const createSavingsChallenge =
       validateFrequency(
         frequency
       );
+
+    // Only challenges made by users are tied to a goal; system templates are not.
+    let linkedGoal = null;
+
+    if (source === "user") {
+      try {
+        linkedGoal = await resolveLinkedGoal({ userId, goalId: savingGoal, targetAmount: normalizedTarget.targetAmount, currency, session });
+      } catch (error) {
+        // The controller answers with this class's status and code.
+        if (error.statusCode && error.code) throw new SavingsChallengeServiceError(error.message, error.statusCode, error.code);
+        throw error;
+      }
+    }
 
     if (
       participantCount <
@@ -809,6 +824,8 @@ export const createSavingsChallenge =
 
       status,
 
+      savingGoal: linkedGoal,
+
       savingAccount,
 
       savingPlan,
@@ -899,6 +916,9 @@ export const getSavingsChallenge =
     challengeId,
     session = null,
   }) => {
+    assertUserId(userId);
+    await expireOverdueChallenges(userId, { session });
+
     return findUserChallenge({
       userId,
       challengeId,
@@ -926,6 +946,7 @@ export const getUserSavingsChallenges =
     session = null,
   }) => {
     assertUserId(userId);
+    await expireOverdueChallenges(userId, { session });
 
     const pagination =
       normalizePagination({

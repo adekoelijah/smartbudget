@@ -9,6 +9,8 @@ import SavingsGoal from "../models/SavingsGoal.js";
 import { addMoney, isValidAmount, subtractMoney } from "../utils/money.js";
 import { safeTimezone } from "../utils/period.js";
 import { getUserTimezone } from "./budgetSpendingService.js";
+import { findChallengeForDeposit, removeDepositFromChallenge } from "./challengeLifecycleService.js";
+import { applyContributionToChallenge } from "./savingsChallengeService.js";
 
 export const ENTRY_TYPES = Object.freeze(["deposit", "withdrawal"]);
 
@@ -112,6 +114,19 @@ const applyToGoal = async (goal, userId, change, session) => {
   await goal.save({ session });
 };
 
+// Deposits on a goal count towards the open challenge linked to it. Withdrawals
+// never reduce a challenge, so it measures what was set aside, not the balance.
+const countTowardChallenge = async ({ userId, goal, entry, session }) => {
+  const on = entry.completedAt ?? new Date();
+  const challenge = await findChallengeForDeposit({ userId, goalId: goal._id, on, session });
+  if (!challenge) return;
+
+  const left = Math.max(subtractMoney(Number(challenge.target?.targetAmount) || 0, Number(challenge.progress?.contributedAmount) || 0), 0);
+  if (!challenge.allowOverContribution && entry.amount > left) return;
+
+  await applyContributionToChallenge({ userId, challengeId: challenge._id, contributionId: entry._id, amount: entry.amount, contributionDate: on, session });
+};
+
 export const recordEntry = async ({ userId, goalId, input }) => {
   const entry = readEntry(input);
   const completedAt = readDate(input.date, await getUserTimezone(userId));
@@ -142,6 +157,8 @@ export const recordEntry = async ({ userId, goalId, input }) => {
         { session }
       );
       await applyToGoal(goal, userId, entry.type === "withdrawal" ? -entry.amount : entry.amount, session);
+      // Same transaction: a deposit counts towards its challenge or it is not recorded at all.
+      if (entry.type === "deposit") await countTowardChallenge({ userId, goal, entry: created, session });
 
       return { entry: created, created: true };
     });
@@ -163,7 +180,12 @@ export const reverseEntry = async ({ userId, goalId, entryId }) =>
 
     if (!entry) throw fail("Entry not found", 404, "ENTRY_NOT_FOUND");
     if (entry.status !== "completed") throw fail("This entry has already been undone or never completed.", 409, "ENTRY_NOT_REVERSIBLE");
-    if (entry.appliedChallenge) throw fail("This entry counts towards a challenge and cannot be undone.", 409, "ENTRY_IN_CHALLENGE");
+    if (entry.appliedChallenge) {
+      // Taking the money back out of an open challenge is fine; a finished one is a record.
+      const removed = await removeDepositFromChallenge({ userId, challengeId: entry.appliedChallenge, amount: entry.amount, session });
+      if (!removed) throw fail("This entry counts towards a finished challenge and cannot be undone.", 409, "ENTRY_IN_CHALLENGE");
+      entry.appliedChallenge = null;
+    }
 
     const isWithdrawal = entry.type === "withdrawal";
     if (!isWithdrawal && entry.amount > savedOn(goal)) {

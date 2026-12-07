@@ -120,6 +120,13 @@ const SavingsStrategiesPage = lazy(
     )
 );
 
+const CreateChallengePage = lazy(
+  () =>
+    import(
+      "./pages/SmartSave/components/SavingsChallenges/CreateChallengePage.jsx"
+    )
+);
+
 const SavingsChallengesPage = lazy(
   () =>
     import(
@@ -398,6 +405,8 @@ const App = () => {
     path="challenges"
     element={<SavingsChallengesPage />}
   />
+
+  <Route path="challenges/new" element={<CreateChallengePage />} />
 
   {/* -----------------------------------------
       Savings Forecast
